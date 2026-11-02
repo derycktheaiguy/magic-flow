@@ -1,0 +1,48 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1793520820260,
+      "tag": "0000_app_context",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1793520820903,
+      "tag": "0001_tenancy_core",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1793520821545,
+      "tag": "0002_auth_functions_grants",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1793553922297,
+      "tag": "0003_crm_core",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1793559016598,
+      "tag": "0004_profile_nav_layout",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1793603996493,
+      "tag": "0005_alternates_pinned_notes",
+      "breakpoints": true
+    }
+  ]
+}

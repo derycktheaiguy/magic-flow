@@ -1,0 +1,138 @@
+# Roadmap
+
+Build in order. Do not jump ahead. A phase is done when it runs, is tested, is secure, and a real user could use it. The rules that override eagerness: the lead intake interface, the AI gateway, and the extension points get built early and everything routes through them, so later channels, features, and agent-built extensions drop in without rework.
+
+The bar for the sellable version is the JobNimbus parity checklist in PARITY.md.
+
+## Phase 0: Foundation
+
+Goal: a running, secure shell with the design system, Settings shell, and extension points in place.
+
+- [x] Scaffold Next.js 15 (App Router, TypeScript), Tailwind, shadcn/ui.
+- [x] Set up Drizzle, connect to Postgres with `pgvector` enabled.
+- [x] Build `lib/theme`: token set plus the seven themes (blue default, mint green, light purple, brown, red, gunmetal gray, dark). Theme switcher in the UI.
+- [x] Migrations for `organizations`, `profiles`, `audit_log`, `app_settings` with RLS policies.
+- [x] Auth with tenant resolution: session resolves user, attaches `organization_id`, sets the DB session var `app.current_org()`.
+- [x] Tenant isolation test: user in org A cannot read org B rows. This test must pass before Phase 1.
+- [x] App shell: nav, user menu, responsive layout, PWA manifest and service worker. (Org switcher dropped: installs are single-tenant.)
+- [x] Settings shell: left-rail sections, search, role gating, inline save (SETTINGS.md). Company, Users and roles, and Theme sections working.
+- [x] Extension points designed in: `custom_fields jsonb` convention, `custom_field_defs`, UI slot registry (`contact.tabs`, `job.tabs`, `dashboard.widgets`, and the rest in EXTENSIONS.md), manifest JSON schema v1.
+- [x] License verification (`lib/license`): signed license file, verify at startup, show status in Settings.
+
+Done when: two orgs exist and each sees only its own data, themes switch cleanly, Settings opens and saves, a hand-written manifest adds a custom field that appears on a record, and the isolation test is green.
+
+## Phase 1: MVP core
+
+Goal: a contractor can move their whole book of business in and run it day to day. Internal-use and first-pilot build.
+
+- [x] CRM: `companies`, `contacts`, `activities` (with @mentions), `tags`. List, detail, create, edit, timeline. RLS on all. (Mentions are stored; telling the mentioned person arrives with Notifications.)
+- [x] Notes and alternate contacts: pinned notes on every record, up to six alternate contact people per client, searchable.
+
+Order for the rest of Phase 1: the usable core first (boards, jobs and tasks, calendar, documents, import), then the AI layer, then the Salesforce-grade controls. The owner runs TCF on it as soon as the usable core lands.
+- [ ] Boards: `pipelines` (sales, production, billing), `pipeline_stages`, `opportunities`. Drag between stages. Job workflows per job type.
+- [ ] Projects: `jobs`, `job_phases`, `tasks`. Job detail with phases, tasks, timeline.
+- [ ] Native calendar: `calendar_events`, `event_attendees`. Month, week, and crew views; link events to contacts and jobs.
+- [ ] Document vault: `documents` plus `lib/storage` against S3-compatible backend. Upload, list, download by signed URL, `doc_type`, versions, camera capture. Works on cloud and local (MinIO).
+- [ ] Tier 1 customization by hand: custom fields, custom record types, saved views, tags and picklists, all configurable in Settings > Fields and records.
+- [ ] CSV import and export (`lib/data`): mapping, presets, dedupe, dry run, background run, error CSV, undo by batch; list and entity export; full backup export. Settings > Data.
+- [ ] Basic automations engine (`lib/automations`): record and stage triggers, create-task and change-stage actions, run history.
+- [ ] Notifications: in-app, plus email once messaging lands.
+- [ ] Lead intake interface `lib/leads/intake`: `intake_events` plus manual entry and CSV import posting through it.
+- [ ] AI gateway `lib/ai/gateway`: OpenAI-compatible chat and embed, BYOK provider settings with Test connection, keys encrypted at rest. Verified against at least one local Ollama model and one hosted provider.
+- [ ] Voice-fill: speak to populate lead and job fields through the gateway, user confirms before save.
+- [ ] Minimal AI assistant: a chat panel using the org's provider, history stored, reading the record's notes.
+- [ ] Agent memory v1 (AI_FEATURES 12): `ai_memories`, `embeddings`, fact extraction from saved notes, tenant-scoped retrieval into the assistant, Settings > AI > Memory to review and correct.
+- [ ] Command palette and quick add: Ctrl K search across every record, + menu for contact, job, task.
+- [ ] KPI tiles on the home screen: leads, sold, close rate, estimating conversion by week, month, quarter, year.
+- [ ] Salesforce-grade controls (PARITY): basic forecast, lead assignment rules, duplicate matching and merge, stage validation rules, field history, saved list views, mass update, record visibility by role.
+- [ ] Easy install: one-command installer that generates `.env` with strong secrets and runs migrations, plus onboarding mode (ONBOARDING.md): resumable setup checklist with a step registry, steps 1 to 7 (company, brand, license, AI with test, trade templates, data import or sample data, team), and sample data with one-click removal.
+
+Done when: a contractor can import their contacts and jobs from a CSV export of their old CRM, run sales and production boards, schedule work, store job documents, add their own custom fields, capture leads manually or by voice, chat with an assistant on their own key, and stand it all up with one command and a wizard.
+
+## Phase 2: Sellable v1 (JobNimbus parity)
+
+Goal: the product you charge for. Money trail, communication, the agent builder, and the website chatbot.
+
+- [ ] Products catalog, estimates from catalog, proposals with e-signature (`products`, `estimates`, `proposals`, `signatures`).
+- [ ] Invoices from estimates, partial payments, credit memos. Payments adapter (`lib/payments`, client's own processor account) with pay links by SMS and email.
+- [ ] Work orders to crews and subcontractors on the calendar; material orders from estimates (`work_orders`, `material_orders`).
+- [ ] Job costing basics: `expenses`, budget versus actual per job.
+- [ ] Insurance claims on jobs (`insurance_claims`).
+- [ ] Photo annotations and photo report PDF. Forms (inspection checklists) with submissions on the job.
+- [ ] Job share link for customers and partners (`job_shares`).
+- [ ] Messaging layer: `lib/messaging` email and SMS adapters behind one interface with a provider registry, `messages` log, two-way SMS shared inbox.
+- [ ] Sequencing engine `lib/sequences`: templates, sequences, steps, enrollments. One engine for nurture, follow-up, re-engagement, and automation-triggered sends.
+- [ ] Campaigns: audience filters for past-client re-engagement.
+- [ ] Full automations: all triggers in SCHEMA, send actions through the sequencing engine.
+- [ ] **Extension agent builder:** agent panel that plans, drafts, validates, previews, and installs Tier 1 extensions; versioning and one-click rollback; `.mfx` export and import.
+- [ ] **Tier 2 sandbox:** runtime spike and choice, Extension SDK v1, permission prompts, `extension_runs` log, required tests.
+- [ ] Lead scoring: `lead_scores`, `ai_runs` worker job, score and rank on the board.
+- [ ] Outcome learning and red flags (AI_FEATURES 12 and 13): pattern memories from won and lost deals, `lead_flags` with reasons, behavior-only fairness rule tested in the eval suite.
+- [ ] Approval processes, learned forecast win rates, visual flow builder, commissions.
+- [ ] Document intelligence: `document_extractions`, extraction on upload, confirm-before-fill.
+- [ ] Stage-aware drafting: AI drafts email and SMS by lifecycle stage, user approves before send.
+- [ ] Reports: SQL aggregations plus AI summary. Numbers from SQL, never the model. Custom report widgets.
+- [ ] Ask your data (RAG): `embeddings`, embedding worker, retrieval with source links.
+- [ ] Website chatbot widget: embeddable script, AI conversation on org provider, posts to intake.
+- [ ] Assistant with tools: read pipeline, schedule, and records, with confirmation on any action.
+- [ ] AI feedback capture (`ai_feedback`): thumbs up/down on AI output, record the user's final edit of every AI draft, record accepted or rejected suggestions and tool-call results. Stays inside the install. Opt-in anonymized export in Settings > AI. This is the Phase 4 training data, so it starts now.
+- [ ] Assistant eval suite: a fixed set of contractor tasks (draft follow-up, find overdue jobs, build an estimate, schedule a crew) scored automatically, used to compare models through the gateway.
+- [ ] PWA polish: offline shell, install prompts.
+- [ ] Updater: backup, verify release signature, migrate, run extension tests, health check, automatic rollback.
+- [ ] Onboarding steps 8 to 11 (email and SMS, payments, reviews, integrations) and assistant-guided setup (ONBOARDING.md).
+- [ ] Integration surface: REST API with scoped, revocable keys, outbound webhooks on record and stage events, and an MCP server exposing the assistant's tools, so n8n, AionUI, and Claude connect through one path.
+
+Done when: every Phase 1 and Phase 2 row in PARITY.md is checked, a pilot contractor runs their business on it for two weeks, the owner can ask the agent for a missing feature and get a working, rolled-back-able extension, and a v1.0 to v1.1 update succeeds on an install with extensions. This is the version you sell.
+
+## Phase 3: Advanced and differentiation
+
+Goal: integrations contractors expect, plus the features that push toward Procore depth.
+
+- [ ] Inbound voice AI agent: `lib/voice` adapter interface plus registry. ElevenLabs adapter first, Vapi and Retell as further adapters. Posts to the intake interface. `voice_sessions` stores transcript and extracted fields. Caller lookup.
+- [ ] Estimate assist: AI-suggested line items from scope, photos, and measurements.
+- [ ] Measurements adapter (EagleView, HOVER, or others) importing reports onto the job.
+- [ ] Supplier adapter for live pricing and material order submission.
+- [ ] Accounting adapter, QuickBooks first.
+- [ ] Financing adapter.
+- [ ] Change orders: full flow with approvals and signatures.
+- [ ] Calendar sync: two-way Google and Outlook via `external_calendar_tokens`.
+- [ ] Next best action suggestions on contacts and deals.
+- [ ] Deeper project management toward Procore: phase budgets versus actuals, document version history views, crew scheduling views.
+- [ ] Tier 3 change proposals: agent drafts a core patch for vendor review.
+- [ ] Optional native mobile wrapper if a client needs app-store presence.
+
+Done when: Magic Flow captures leads by phone, builds estimates from measurements, syncs the money trail to accounting, and manages projects at a depth JobNimbus does not reach for general contractors.
+
+## Phase 4: Magic Flow assistant model (funded by v1 sales)
+
+Goal: a fine-tuned model that acts as a real contractor assistant: knows the trade, calls Magic Flow tools reliably, and drafts in a contractor's voice. It ships as one more provider in the gateway, so no feature code changes.
+
+- [ ] Gather training data from installs whose owners opted in (see `ai_feedback` in SCHEMA): approved drafts, user edits to AI output, accepted and rejected suggestions, successful tool-call traces. Anonymized on the client side before anything leaves the install.
+- [ ] Add the vendor's own domain data: contractor scopes, insurance claim language, estimate structure, sales follow-up patterns.
+- [ ] Fine-tune an open-weight base model; compare it against stock models on the eval suite.
+- [ ] Ship it as a provider option: local through Ollama for self-hosted installs, or a hosted endpoint.
+- [ ] Offer it to existing license holders as a paid upgrade.
+
+Done when: the fine-tuned model beats the best stock model the clients use on the eval suite, and runs locally on reasonable hardware.
+
+## Phase 5: Hosted SaaS
+
+Goal: a hosted multi-tenant edition next to the one-time license.
+
+- [ ] Shared hosting where RLS isolates tenants (already enforced on every table since Phase 0).
+- [ ] Signup, subscription billing, plan limits, per-tenant usage metering for any vendor-supplied AI.
+- [ ] Move an install into hosting by importing its full backup.
+- [ ] Operations: monitoring, on-call, backups, status page, data processing terms.
+
+Done when: a new contractor can sign up, pay, and run on the hosted edition, and an existing self-hosted client can move to it without losing data or extensions.
+
+## Build discipline for every phase
+
+1. Migration first, with its RLS policy in the same migration.
+2. Data access layer, then API route, then UI.
+3. A tenant-isolation test for every new table.
+4. All AI through the gateway. All outbound touches through the sequencing engine. All lead capture through the intake interface. Every external provider (AI, voice, email, SMS, payments, accounting, calendar, measurements, suppliers) behind its adapter interface and registry, never called directly.
+5. Nothing sends or deletes without confirmation in human-present flows.
+6. Extensions never modify core tables or core code. New customization needs become extension features, not per-install schema changes.
+7. Every migration is forward-only and tested on a populated database with extensions installed.
+8. Run the security hardening checklist in DEPLOYMENT before any client install.

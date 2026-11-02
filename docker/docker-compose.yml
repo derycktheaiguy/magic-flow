@@ -1,0 +1,21 @@
+# Self-hosted stack. Phase 0 runs the database; storage, app and worker join in Phase 1.
+name: magic-flow
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: magicflow
+      POSTGRES_USER: magicflow
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?set APP_DB_PASSWORD in .env}
+    ports: ["127.0.0.1:5433:5432"]
+    volumes:
+      - dbdata:/var/lib/postgresql/data
+      - ./initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U magicflow -d magicflow"]
+      interval: 5s
+      retries: 20
+volumes:
+  dbdata: {}

@@ -1,0 +1,153 @@
+import { asc, eq } from "drizzle-orm";
+import { Building2, Mail, MapPin, Pencil, Phone, UserRound, UsersRound } from "lucide-react";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { StageBadge, TagList } from "@/components/crm/stage-badge";
+import { Timeline } from "@/components/crm/timeline";
+import { buttonVariants } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { tenantQuery } from "@/lib/auth/session";
+import { timeline } from "@/lib/crm/activities";
+import { getContact } from "@/lib/crm/contacts";
+import { contactName, CRM_EDITORS, CRM_NOTE_TAKERS, formatAddress, isUuid, label } from "@/lib/crm/shared";
+import { customFieldDefs } from "@/lib/db/schema";
+import { telHref, timeAgo } from "@/lib/format";
+
+export const metadata = { title: "Contact" };
+
+export default async function ContactPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  if (!isUuid(id)) notFound();
+  const data = await tenantQuery(async (tx, s) => {
+    const contact = await getContact(tx, id);
+    if (!contact) return null;
+    return {
+      contact,
+      entries: await timeline(tx, { type: "contact", id }),
+      defs: await tx.select().from(customFieldDefs).where(eq(customFieldDefs.entity, "contact")).orderBy(asc(customFieldDefs.position)),
+      session: s,
+    };
+  });
+  if (!data) notFound();
+  const { contact: c, entries, defs, session } = data;
+  const name = contactName(c);
+  const address = formatAddress(c.address);
+  const custom = c.customFields as Record<string, unknown>;
+  const shownCustom = defs.filter((d) => custom[d.key] != null && custom[d.key] !== "" && !(Array.isArray(custom[d.key]) && !(custom[d.key] as unknown[]).length));
+  const canEdit = (CRM_EDITORS as readonly string[]).includes(session.role);
+
+  return (
+    <div className="mx-auto grid max-w-6xl gap-5">
+      <nav aria-label="Breadcrumb" className="text-sm text-muted-foreground">
+        <Link href="/contacts" className="hover:text-foreground hover:underline">
+          Contacts
+        </Link>
+      </nav>
+      <div className="flex flex-wrap items-start gap-3">
+        <div className="mr-auto grid gap-2">
+          <h1 className="text-2xl font-semibold tracking-tight">{name}</h1>
+          <div className="flex flex-wrap items-center gap-2">
+            <StageBadge stage={c.lifecycleStage} />
+            <span className="text-sm text-muted-foreground">
+              {label(c.type)} · from {label(c.source).toLowerCase()}
+            </span>
+            <TagList tags={c.tags} />
+          </div>
+        </div>
+        {c.phone && (
+          <a href={telHref(c.phone)} className={buttonVariants({ size: "lg" })}>
+            <Phone /> Call
+          </a>
+        )}
+        {c.email && (
+          <a href={`mailto:${c.email}`} className={buttonVariants({ variant: "outline", size: "lg" })}>
+            <Mail /> Email
+          </a>
+        )}
+        {canEdit && (
+          <Link href={`/contacts/${id}/edit`} className={buttonVariants({ variant: "outline", size: "lg" })}>
+            <Pencil /> Edit
+          </Link>
+        )}
+      </div>
+
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+        <Card className="h-fit">
+          <CardHeader>
+            <CardTitle>Details</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <dl className="grid gap-4 text-sm">
+              <Detail icon={Phone} term="Phone">
+                {c.phone ? <a href={telHref(c.phone)} className="hover:underline">{c.phone}</a> : null}
+                {c.secondaryPhone && <span className="block text-muted-foreground">{c.secondaryPhone}</span>}
+              </Detail>
+              <Detail icon={Mail} term="Email">
+                {c.email ? <a href={`mailto:${c.email}`} className="break-all hover:underline">{c.email}</a> : null}
+              </Detail>
+              <Detail icon={Building2} term="Company">
+                {c.companyId && c.companyName ? <Link href={`/companies/${c.companyId}`} className="hover:underline">{c.companyName}</Link> : null}
+              </Detail>
+              <Detail icon={MapPin} term="Address">
+                {address ? (
+                  <a href={`https://maps.google.com/?q=${encodeURIComponent(address.replaceAll(" · ", ", "))}`} target="_blank" rel="noreferrer" className="hover:underline">
+                    {address}
+                  </a>
+                ) : null}
+              </Detail>
+              {c.alternateContacts.length > 0 && (
+                <Detail icon={UsersRound} term="Other contact people">
+                  <ul className="grid gap-3">
+                    {c.alternateContacts.map((a, i) => (
+                      <li key={i} className="grid gap-0.5">
+                        <span className="font-medium">
+                          {a.name}
+                          {a.relationship && <span className="font-normal text-muted-foreground"> · {a.relationship}</span>}
+                        </span>
+                        {a.phone && <a href={telHref(a.phone)} className="w-fit hover:underline">{a.phone}</a>}
+                        {a.email && <a href={`mailto:${a.email}`} className="w-fit break-all hover:underline">{a.email}</a>}
+                      </li>
+                    ))}
+                  </ul>
+                </Detail>
+              )}
+              <Detail icon={UserRound} term="Owner">
+                {c.ownerName}
+              </Detail>
+              {shownCustom.map((d) => (
+                <div key={d.key} className="grid gap-0.5 pl-7">
+                  <dt className="text-muted-foreground">{d.label}</dt>
+                  <dd>{formatCustom(custom[d.key])}</dd>
+                </div>
+              ))}
+            </dl>
+            <p className="mt-6 text-xs text-muted-foreground">
+              Added {timeAgo(c.createdAt)}
+              {c.lastActivityAt && ` · last activity ${timeAgo(c.lastActivityAt)}`}
+            </p>
+          </CardContent>
+        </Card>
+        <Timeline
+          subject={{ type: "contact", id }}
+          entries={entries}
+          meId={session.profileId}
+          canWrite={(CRM_NOTE_TAKERS as readonly string[]).includes(session.role)}
+        />
+      </div>
+    </div>
+  );
+}
+
+function Detail({ icon: Icon, term, children }: { icon: typeof Phone; term: string; children: React.ReactNode }) {
+  return (
+    <div className="flex gap-3">
+      <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
+      <div className="grid min-w-0 gap-0.5">
+        <dt className="text-muted-foreground">{term}</dt>
+        <dd className="min-w-0">{children || <span className="text-muted-foreground">—</span>}</dd>
+      </div>
+    </div>
+  );
+}
+
+const formatCustom = (v: unknown) => (Array.isArray(v) ? v.join(", ") : v === true ? "Yes" : v === false ? "No" : String(v));

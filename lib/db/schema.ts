@@ -1,0 +1,375 @@
+import { sql } from "drizzle-orm";
+import {
+  boolean,
+  check,
+  foreignKey,
+  index,
+  inet,
+  integer,
+  jsonb,
+  numeric,
+  pgEnum,
+  pgPolicy,
+  pgRole,
+  pgTable,
+  text,
+  timestamp,
+  unique,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
+
+// The non-owner role the app connects through. Created by the install
+// (docker/initdb) and by migration 0000 for other environments.
+export const appRole = pgRole("mf_app").existing();
+
+const currentOrg = sql`organization_id = app.current_org()`;
+
+const timestamps = {
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+};
+
+export const themeEnum = pgEnum("theme", [
+  "blue",
+  "mint_green",
+  "light_purple",
+  "brown",
+  "red",
+  "gunmetal_gray",
+  "dark",
+]);
+
+export const roleEnum = pgEnum("user_role", ["owner", "admin", "manager", "sales", "field", "viewer"]);
+
+// Where a person wants the main navigation on desktop: a left sidebar or a top bar.
+export const navLayoutEnum = pgEnum("nav_layout", ["sidebar", "top"]);
+
+export const customFieldEntityEnum = pgEnum("custom_field_entity", [
+  "organization",
+  "company",
+  "contact",
+  "opportunity",
+  "job",
+  "task",
+  "estimate",
+  "custom_object",
+]);
+
+export const customFieldTypeEnum = pgEnum("custom_field_type", [
+  "text",
+  "long_text",
+  "number",
+  "money",
+  "date",
+  "datetime",
+  "picklist",
+  "multi_select",
+  "checkbox",
+  "user",
+  "file",
+  "url",
+  "phone",
+  "email",
+]);
+
+// A. Tenancy and identity
+
+export const organizations = pgTable(
+  "organizations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    name: text("name").notNull(),
+    slug: text("slug").notNull().unique(),
+    plan: text("plan").notNull().default("license"),
+    brandName: text("brand_name"),
+    brandLogoUrl: text("brand_logo_url"),
+    brandPrimaryHex: text("brand_primary_hex"),
+    brandAccentHex: text("brand_accent_hex"),
+    defaultTheme: themeEnum("default_theme").notNull().default("blue"),
+    customDomain: text("custom_domain"),
+    settings: jsonb("settings").notNull().default({}),
+    customFields: jsonb("custom_fields").notNull().default({}),
+    ...timestamps,
+  },
+  () => [
+    pgPolicy("organizations_tenant_isolation", {
+      to: appRole,
+      using: sql`id = app.current_org()`,
+      withCheck: sql`id = app.current_org()`,
+    }),
+  ],
+);
+
+// Local auth identities. Not org-scoped and not readable by the app role at
+// all: login and session lookup go through security definer functions.
+export const authUsers = pgTable("auth_users", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  email: text("email").notNull().unique(),
+  passwordHash: text("password_hash").notNull(),
+  ...timestamps,
+}).enableRLS();
+
+export const profiles = pgTable(
+  "profiles",
+  {
+    id: uuid("id")
+      .primaryKey()
+      .references(() => authUsers.id, { onDelete: "cascade" }),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id),
+    email: text("email").notNull(),
+    fullName: text("full_name").notNull(),
+    phone: text("phone"),
+    avatarUrl: text("avatar_url"),
+    role: roleEnum("role").notNull().default("viewer"),
+    themeOverride: themeEnum("theme_override"),
+    navLayout: navLayoutEnum("nav_layout").notNull().default("sidebar"),
+    isActive: boolean("is_active").notNull().default(true),
+    lastSeenAt: timestamp("last_seen_at", { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [
+    unique("profiles_org_id").on(t.organizationId, t.id),
+    pgPolicy("profiles_tenant_isolation", { to: appRole, using: currentOrg, withCheck: currentOrg }),
+  ],
+);
+
+export const sessions = pgTable("sessions", {
+  // sha-256 of the cookie token; the raw token never touches the database
+  tokenHash: text("token_hash").primaryKey(),
+  profileId: uuid("profile_id")
+    .notNull()
+    .references(() => profiles.id, { onDelete: "cascade" }),
+  organizationId: uuid("organization_id")
+    .notNull()
+    .references(() => organizations.id),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}).enableRLS();
+
+// Append-only for the app role: select and insert, never update or delete.
+export const auditLog = pgTable(
+  "audit_log",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id),
+    actorId: uuid("actor_id").references(() => profiles.id),
+    action: text("action").notNull(),
+    entityType: text("entity_type"),
+    entityId: text("entity_id"),
+    metadata: jsonb("metadata").notNull().default({}),
+    ip: inet("ip"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  () => [
+    pgPolicy("audit_log_select", { for: "select", to: appRole, using: currentOrg }),
+    pgPolicy("audit_log_insert", { for: "insert", to: appRole, withCheck: currentOrg }),
+  ],
+);
+
+// Install-level state, one row. Owner role only.
+export const appSettings = pgTable(
+  "app_settings",
+  {
+    id: integer("id").primaryKey().default(1),
+    license: jsonb("license"),
+    coreVersion: text("core_version").notNull().default("0.0.0"),
+    sdkVersion: text("sdk_version").notNull().default("1.0.0"),
+    lastUpdateAt: timestamp("last_update_at", { withTimezone: true }),
+    backupConfig: jsonb("backup_config").notNull().default({}),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  () => [
+    pgPolicy("app_settings_owner_only", {
+      to: appRole,
+      using: sql`app.current_user_role() = 'owner'`,
+      withCheck: sql`app.current_user_role() = 'owner' and id = 1`,
+    }),
+  ],
+);
+
+// J. Extensions and customization (Phase 0 extension point)
+
+export const customFieldDefs = pgTable(
+  "custom_field_defs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id),
+    entity: customFieldEntityEnum("entity").notNull(),
+    customObjectDefId: uuid("custom_object_def_id"),
+    key: text("key").notNull(),
+    label: text("label").notNull(),
+    type: customFieldTypeEnum("type").notNull(),
+    options: jsonb("options").notNull().default({}),
+    required: boolean("required").notNull().default(false),
+    position: integer("position").notNull().default(0),
+    extensionId: uuid("extension_id"),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex("custom_field_defs_org_entity_key").on(t.organizationId, t.entity, t.key),
+    pgPolicy("custom_field_defs_tenant_isolation", { to: appRole, using: currentOrg, withCheck: currentOrg }),
+  ],
+);
+
+// B. CRM
+
+// References between org-scoped tables include organization_id, so a row can
+// never point at another organization's row (foreign key checks skip RLS).
+
+export const companyTypeEnum = pgEnum("company_type", ["customer", "subcontractor", "supplier", "insurance_carrier", "other"]);
+export const contactTypeEnum = pgEnum("contact_type", ["lead", "customer", "past_client"]);
+export const lifecycleStageEnum = pgEnum("lifecycle_stage", [
+  "new",
+  "contacted",
+  "qualified",
+  "estimating",
+  "proposal",
+  "won",
+  "lost",
+  "dormant",
+]);
+export const contactSourceEnum = pgEnum("contact_source", ["website_chatbot", "voice_agent", "manual", "referral", "import", "other"]);
+export const activitySubjectEnum = pgEnum("activity_subject", ["contact", "company", "job", "opportunity"]);
+export const activityTypeEnum = pgEnum("activity_type", ["note", "call", "email", "sms", "meeting", "status_change", "system"]);
+
+export type Address = { line1?: string; line2?: string; city?: string; state?: string; zip?: string };
+// Other people to reach about the same client: spouse, tenant, property manager, adjuster.
+export type AlternateContact = { name: string; relationship?: string; phone?: string; email?: string };
+
+// import_batch_id gets its foreign key when import_jobs lands with CSV import.
+export const companies = pgTable(
+  "companies",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id),
+    name: text("name").notNull(),
+    website: text("website"),
+    phone: text("phone"),
+    address: jsonb("address").$type<Address>().notNull().default({}),
+    type: companyTypeEnum("type").notNull().default("customer"),
+    industry: text("industry"),
+    notes: text("notes"),
+    customFields: jsonb("custom_fields").notNull().default({}),
+    importBatchId: uuid("import_batch_id"),
+    ...timestamps,
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+  },
+  (t) => [
+    unique("companies_org_id").on(t.organizationId, t.id),
+    index("companies_org_name").on(t.organizationId, t.name),
+    pgPolicy("companies_tenant_isolation", { to: appRole, using: currentOrg, withCheck: currentOrg }),
+  ],
+);
+
+export const contacts = pgTable(
+  "contacts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id),
+    companyId: uuid("company_id"),
+    firstName: text("first_name").notNull(),
+    lastName: text("last_name"),
+    email: text("email"),
+    phone: text("phone"),
+    secondaryPhone: text("secondary_phone"),
+    alternateContacts: jsonb("alternate_contacts").$type<AlternateContact[]>().notNull().default([]),
+    address: jsonb("address").$type<Address>().notNull().default({}),
+    type: contactTypeEnum("type").notNull().default("lead"),
+    lifecycleStage: lifecycleStageEnum("lifecycle_stage").notNull().default("new"),
+    source: contactSourceEnum("source").notNull().default("manual"),
+    ownerId: uuid("owner_id"),
+    aiScore: numeric("ai_score", { precision: 5, scale: 2 }),
+    customFields: jsonb("custom_fields").notNull().default({}),
+    importBatchId: uuid("import_batch_id"),
+    lastActivityAt: timestamp("last_activity_at", { withTimezone: true }),
+    ...timestamps,
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+  },
+  (t) => [
+    index("contacts_org_name").on(t.organizationId, t.lastName, t.firstName),
+    index("contacts_org_stage").on(t.organizationId, t.lifecycleStage),
+    index("contacts_company").on(t.companyId),
+    unique("contacts_org_id").on(t.organizationId, t.id),
+    foreignKey({ name: "contacts_company_same_org", columns: [t.organizationId, t.companyId], foreignColumns: [companies.organizationId, companies.id] }),
+    foreignKey({ name: "contacts_owner_same_org", columns: [t.organizationId, t.ownerId], foreignColumns: [profiles.organizationId, profiles.id] }),
+    check("contacts_ai_score_range", sql`${t.aiScore} is null or ${t.aiScore} between 0 and 100`),
+    pgPolicy("contacts_tenant_isolation", { to: appRole, using: currentOrg, withCheck: currentOrg }),
+  ],
+);
+
+// Polymorphic timeline. subject_id has no foreign key; RLS still keeps every
+// row inside its organization.
+export const activities = pgTable(
+  "activities",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id),
+    actorId: uuid("actor_id"),
+    subjectType: activitySubjectEnum("subject_type").notNull(),
+    subjectId: uuid("subject_id").notNull(),
+    type: activityTypeEnum("type").notNull().default("note"),
+    body: text("body"),
+    mentions: uuid("mentions").array().notNull().default(sql`'{}'::uuid[]`),
+    pinned: boolean("pinned").notNull().default(false),
+    metadata: jsonb("metadata").notNull().default({}),
+    occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull().defaultNow(),
+    ...timestamps,
+  },
+  (t) => [
+    index("activities_subject").on(t.subjectType, t.subjectId, t.occurredAt),
+    index("activities_mentions").using("gin", t.mentions),
+    foreignKey({ name: "activities_actor_same_org", columns: [t.organizationId, t.actorId], foreignColumns: [profiles.organizationId, profiles.id] }),
+    pgPolicy("activities_tenant_isolation", { to: appRole, using: currentOrg, withCheck: currentOrg }),
+  ],
+);
+
+export const tags = pgTable(
+  "tags",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id),
+    name: text("name").notNull(),
+    color: text("color"),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex("tags_org_name").on(t.organizationId, sql`lower(${t.name})`),
+    unique("tags_org_id").on(t.organizationId, t.id),
+    pgPolicy("tags_tenant_isolation", { to: appRole, using: currentOrg, withCheck: currentOrg }),
+  ],
+);
+
+export const taggables = pgTable(
+  "taggables",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id),
+    tagId: uuid("tag_id").notNull(),
+    subjectType: activitySubjectEnum("subject_type").notNull(),
+    subjectId: uuid("subject_id").notNull(),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex("taggables_unique").on(t.tagId, t.subjectType, t.subjectId),
+    foreignKey({ name: "taggables_tag_same_org", columns: [t.organizationId, t.tagId], foreignColumns: [tags.organizationId, tags.id] }).onDelete("cascade"),
+    index("taggables_subject").on(t.subjectType, t.subjectId),
+    pgPolicy("taggables_tenant_isolation", { to: appRole, using: currentOrg, withCheck: currentOrg }),
+  ],
+);

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Magic Flow">
+  <rect width="512" height="512" fill="#0e3a66"/>
+  <g transform="translate(256 256) scale(0.78) translate(-256 -234)">
+  <mask id="mf-mask-slots"><rect width="512" height="512" fill="#fff"/>
+    <rect x="197" y="112" width="14" height="78" rx="7" fill="#000"/><rect x="301" y="112" width="14" height="78" rx="7" fill="#000"/></mask>
+  <g mask="url(#mf-mask-slots)" fill="#fdbe3a">
+    <path d="M100 318 C100 214 170 148 256 148 C342 148 412 214 412 318 Z"/>
+    <rect x="213" y="96" width="86" height="120" rx="18"/>
+    <rect x="56" y="300" width="400" height="48" rx="24"/>
+  </g>
+  <g fill="none" stroke="#0e3a66" stroke-width="16" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="256" cy="214" r="22"/><circle cx="170" cy="262" r="20"/><circle cx="342" cy="262" r="20"/>
+    <path d="M256 236 V360"/>
+    <path d="M184 276 L228 316 V352 Q228 364 240 364 H272 Q284 364 284 352 V316 L328 276"/>
+  </g>
+  </g>
+</svg>

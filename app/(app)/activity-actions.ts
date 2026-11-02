@@ -1,0 +1,49 @@
+"use server";
+
+import { eq } from "drizzle-orm";
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import type { FormState } from "@/components/app/form-bits";
+import { tenantQuery } from "@/lib/auth/session";
+import { addActivity, deleteOwnNote, NOTE_TYPES, setPinned } from "@/lib/crm/activities";
+import { getCompany } from "@/lib/crm/companies";
+import { getContact } from "@/lib/crm/contacts";
+import { CRM_NOTE_TAKERS, isUuid } from "@/lib/crm/shared";
+import type { Subject } from "@/lib/crm/tags";
+import { activities } from "@/lib/db/schema";
+
+const noteSchema = z.object({
+  type: z.enum(NOTE_TYPES),
+  body: z.string().trim().min(1, "Write something first.").max(10000),
+});
+
+const pathFor = (s: Subject) => `/${s.type === "company" ? "companies" : "contacts"}/${s.id}`;
+
+export async function addNoteAction(subject: Subject, _: FormState, form: FormData): Promise<FormState> {
+  if ((subject.type !== "contact" && subject.type !== "company") || !isUuid(subject.id)) return { error: "Notes are not available here yet." };
+  const parsed = noteSchema.safeParse(Object.fromEntries(form));
+  if (!parsed.success) return { fieldErrors: { body: parsed.error.issues[0].message } };
+  const r = await tenantQuery(async (tx, s) => {
+    const exists = subject.type === "contact" ? await getContact(tx, subject.id) : await getCompany(tx, subject.id);
+    if (!exists) return null;
+    return addActivity(tx, s, subject, parsed.data);
+  }, CRM_NOTE_TAKERS);
+  if (!r) return { error: "This record was removed." };
+  revalidatePath(pathFor(subject));
+  return { ok: r.mentions.length ? `Saved. ${r.mentions.length} teammate${r.mentions.length > 1 ? "s" : ""} mentioned.` : "Saved." };
+}
+
+export async function deleteNoteAction(id: string) {
+  if (!isUuid(id)) return;
+  const subject = await tenantQuery(async (tx, s) => {
+    const [row] = await tx.select({ type: activities.subjectType, id: activities.subjectId }).from(activities).where(eq(activities.id, id));
+    return row && (await deleteOwnNote(tx, s, id)) ? (row as Subject) : null;
+  }, CRM_NOTE_TAKERS);
+  if (subject) revalidatePath(pathFor(subject));
+}
+
+export async function setPinnedAction(id: string, pinned: boolean) {
+  if (!isUuid(id)) return;
+  const subject = await tenantQuery((tx, s) => setPinned(tx, s, id, pinned === true), CRM_NOTE_TAKERS);
+  if (subject) revalidatePath(pathFor({ type: subject.subjectType, id: subject.subjectId } as Subject));
+}
