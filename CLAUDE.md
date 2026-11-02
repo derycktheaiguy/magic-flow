@@ -75,6 +75,7 @@ The UI must look like a top-tier product, not a bootstrapped template. No drab p
 4. Every new table ships with its RLS policy in the same migration. A table without an RLS policy is a bug.
 5. Test tenant isolation. A user in org A must never read or write org B data, verified by a test, not by inspection.
 6. Keep the AI gateway the only place that talks to a provider, and the sequencing engine the only place that sends an outbound touch.
+7. **Enter it once.** Data typed at any step carries forward to every later step: lead → deal → estimate → job → invoice → payment → review request. Each step starts from the one before (client, address, contacts, scope, line items, amounts, files, notes) and links back to it. A feature that makes someone retype data from an earlier step is a bug.
 
 ## Repository layout (target)
 

@@ -57,8 +57,8 @@ Done when: a contractor can import their contacts and jobs from a CSV export of 
 
 Goal: the product you charge for. Money trail, communication, the agent builder, and the website chatbot.
 
-- [ ] Products catalog, estimates from catalog, proposals with e-signature (`products`, `estimates`, `proposals`, `signatures`).
-- [ ] Invoices from estimates, partial payments, credit memos. Payments adapter (`lib/payments`, client's own processor account) with pay links by SMS and email.
+- [ ] Products catalog, estimates from catalog, proposals with e-signature (`products`, `estimates`, `proposals`, `signatures`). An estimate starts from the deal or client (name, address, contacts, photos already there). Accepting it sets the deal value, wins the deal, and creates the job with the estimate's line items as its scope and budget, and its client, address and files linked.
+- [ ] Invoices from estimates or jobs in one click (client, address and line items carried over; change orders added), partial payments, credit memos. Final payment marks the job paid and starts the thank-you and review request. Payments adapter (`lib/payments`, client's own processor account) with pay links by SMS and email.
 - [ ] Work orders to crews and subcontractors on the calendar; material orders from estimates (`work_orders`, `material_orders`).
 - [ ] Job costing basics: `expenses`, budget versus actual per job.
 - [ ] Insurance claims on jobs (`insurance_claims`).
@@ -75,7 +75,7 @@ Goal: the product you charge for. Money trail, communication, the agent builder,
 - [ ] Approval processes, learned forecast win rates, visual flow builder, commissions.
 - [ ] Document intelligence: `document_extractions`, extraction on upload, confirm-before-fill.
 - [ ] Stage-aware drafting: AI drafts email and SMS by lifecycle stage, user approves before send.
-- [ ] Reports: SQL aggregations plus AI summary. Numbers from SQL, never the model. Custom report widgets.
+- [ ] Reports: SQL aggregations plus AI summary. Numbers from SQL, never the model. Custom report widgets. A prebuilt set matching JobNimbus Analytics (sales performance, leads and close rates, pipeline and forecast, estimates, A/R aging, profit by job, production, rep leaderboard, commissions, tasks) plus ask-your-data questions.
 - [ ] Ask your data (RAG): `embeddings`, embedding worker, retrieval with source links.
 - [ ] Website chatbot widget: embeddable script, AI conversation on org provider, posts to intake.
 - [ ] Assistant with tools: read pipeline, schedule, and records, with confirmation on any action.

@@ -278,7 +278,7 @@ export const importMappingPresets = pgTable(
     mapping: jsonb("mapping").$type<Record<string, string>>().notNull().default({}),
     ...timestamps,
   },
-  (t) => [
+  () => [
     pgPolicy("import_mapping_presets_read", { for: "select", to: appRole, using: sql`organization_id is null or organization_id = app.current_org()` }),
     pgPolicy("import_mapping_presets_write", { for: "insert", to: appRole, withCheck: currentOrg }),
     pgPolicy("import_mapping_presets_update", { for: "update", to: appRole, using: currentOrg, withCheck: currentOrg }),
