@@ -50,7 +50,7 @@ One module, `lib/ai/gateway`, is the only code that makes an outbound call to a 
 Provider config is per organization, BYOK: base URL, encrypted API key, selected model. Because the interface is the OpenAI-compatible spec, OpenAI, DeepSeek, OpenRouter, Ollama Cloud, and local Ollama all work through the same path.
 
 ### 4. Storage interface
-`lib/storage` exposes put, get, signed-url, and delete against an S3-compatible backend. Cloud uses Supabase Storage. Local uses MinIO. Documents (blueprints, insurance paperwork, contracts, photos) are stored by key, with metadata rows in Postgres linking each file to a contact or job and tagging its type.
+`lib/storage` exposes put, get, delete and ensureReady against an S3-compatible backend through a provider registry. Cloud uses Supabase Storage (or R2, AWS S3). Local uses SeaweedFS. Downloads stream through an app route that checks the organization, so files never get public links. Documents (blueprints, insurance paperwork, contracts, photos) are stored by key, with metadata rows in Postgres linking each file to a contact or job and tagging its type.
 
 ### 5. Lead Intake Interface
 A single server-side entry point, `lib/leads/intake`, accepts a normalized lead payload (name, contact info, source channel, raw message or transcript, optional structured fields) and creates or updates the lead, logs the source, and triggers AI enrichment (scoring, field extraction). Every capture channel calls this one function:

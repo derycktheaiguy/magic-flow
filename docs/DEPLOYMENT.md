@@ -29,7 +29,7 @@ Services:
 - `app`: the Next.js server.
 - `worker`: the background job runner.
 - `db`: PostgreSQL 16 with `pgvector`.
-- `storage`: MinIO (S3-compatible) for documents.
+- `storage`: SeaweedFS (S3-compatible) for documents. MinIO stopped publishing free images in October 2025.
 - `ollama` (optional): local model serving for fully offline AI.
 
 Compose sketch:

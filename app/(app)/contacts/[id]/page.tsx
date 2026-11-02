@@ -18,6 +18,12 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { tenantQuery } from "@/lib/auth/session";
 import { dealsForContact, money } from "@/lib/boards/deals";
 import { timeline } from "@/lib/crm/activities";
+import { FilesPanel } from "@/components/files/files-panel";
+import {
+  ACCEPT,
+  DOC_TYPE_OPTIONS,
+  filesPanelData,
+} from "@/lib/documents/vault";
 import { getContact } from "@/lib/crm/contacts";
 import {
   contactName,
@@ -46,6 +52,7 @@ export default async function ContactPage({
       contact,
       entries: await timeline(tx, { type: "contact", id }),
       deals: await dealsForContact(tx, id),
+      files: await filesPanelData(tx, { type: "contact", id }),
       defs: await tx
         .select()
         .from(customFieldDefs)
@@ -55,7 +62,8 @@ export default async function ContactPage({
     };
   });
   if (!data) notFound();
-  const { contact: c, entries, deals, defs, session } = data;
+  const { contact: c, entries, deals, files, defs, session } = data;
+  const canNote = (CRM_NOTE_TAKERS as readonly string[]).includes(session.role);
   const name = contactName(c);
   const address = formatAddress(c.address);
   const custom = c.customFields as Record<string, unknown>;
@@ -259,14 +267,23 @@ export default async function ContactPage({
             </CardContent>
           </Card>
         </div>
-        <Timeline
-          subject={{ type: "contact", id }}
-          entries={entries}
-          meId={session.profileId}
-          canWrite={(CRM_NOTE_TAKERS as readonly string[]).includes(
-            session.role,
-          )}
-        />
+        <div className="grid h-fit min-w-0 gap-5">
+          <FilesPanel
+            subject={{ type: "contact", id }}
+            files={files}
+            docTypes={DOC_TYPE_OPTIONS}
+            accept={ACCEPT}
+            canWrite={canNote}
+          />
+          <Timeline
+            subject={{ type: "contact", id }}
+            entries={entries}
+            meId={session.profileId}
+            canWrite={(CRM_NOTE_TAKERS as readonly string[]).includes(
+              session.role,
+            )}
+          />
+        </div>
       </div>
     </div>
   );

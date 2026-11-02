@@ -1,4 +1,5 @@
-# Self-hosted stack. Phase 0 runs the database; storage, app and worker join in Phase 1.
+# Self-hosted stack: the database and S3-compatible document storage. The app
+# and worker join with the installer.
 name: magic-flow
 services:
   db:
@@ -17,5 +18,24 @@ services:
       test: ["CMD-SHELL", "pg_isready -U magicflow -d magicflow"]
       interval: 5s
       retries: 20
+  # Document storage. SeaweedFS speaks the S3 API, so the same storage code runs
+  # here and against Supabase Storage, R2 or AWS in the cloud. (MinIO stopped
+  # publishing free images in October 2025.)
+  storage:
+    image: chrislusf/seaweedfs:4.50
+    restart: unless-stopped
+    environment:
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:?set S3_ACCESS_KEY in .env}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:?set S3_SECRET_KEY in .env}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        mkdir -p /etc/seaweedfs
+        printf '{"identities":[{"name":"app","credentials":[{"accessKey":"%s","secretKey":"%s"}],"actions":["Admin","Read","Write","List","Tagging"]}]}' "$$S3_ACCESS_KEY" "$$S3_SECRET_KEY" > /etc/seaweedfs/s3.json
+        exec /entrypoint.sh server -dir=/data -s3 -s3.port=8333 -s3.config=/etc/seaweedfs/s3.json
+    ports: ["127.0.0.1:8333:8333"]
+    volumes:
+      - storagedata:/data
 volumes:
   dbdata: {}
+  storagedata: {}

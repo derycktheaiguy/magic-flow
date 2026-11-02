@@ -470,3 +470,47 @@ export const opportunities = pgTable(
     pgPolicy("opportunities_tenant_isolation", { to: appRole, using: currentOrg, withCheck: currentOrg }),
   ],
 );
+
+// ---------------------------------------------------------------------------
+// Document vault. Files live in S3-compatible storage (lib/storage); this
+// table holds who they belong to. subject_id is polymorphic like activities,
+// so RLS and the app layer keep it inside the organization.
+
+export const docTypeEnum = pgEnum("doc_type", ["photo", "contract", "insurance", "estimate", "invoice", "blueprint", "permit", "other"]);
+
+export const documents = pgTable(
+  "documents",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id),
+    subjectType: activitySubjectEnum("subject_type").notNull(),
+    subjectId: uuid("subject_id").notNull(),
+    storageKey: text("storage_key").notNull(),
+    fileName: text("file_name").notNull(),
+    mimeType: text("mime_type").notNull(),
+    sizeBytes: integer("size_bytes").notNull(),
+    docType: docTypeEnum("doc_type").notNull().default("other"),
+    title: text("title"),
+    version: integer("version").notNull().default(1),
+    parentDocumentId: uuid("parent_document_id"),
+    annotations: jsonb("annotations"),
+    takenAt: timestamp("taken_at", { withTimezone: true }),
+    geo: jsonb("geo"),
+    uploadedBy: uuid("uploaded_by"),
+    ...timestamps,
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+  },
+  (t) => [
+    index("documents_subject").on(t.subjectType, t.subjectId, t.createdAt),
+    uniqueIndex("documents_storage_key").on(t.storageKey),
+    unique("documents_org_id").on(t.organizationId, t.id),
+    foreignKey({ name: "documents_uploader_same_org", columns: [t.organizationId, t.uploadedBy], foreignColumns: [profiles.organizationId, profiles.id] }),
+    foreignKey({ name: "documents_parent_same_org", columns: [t.organizationId, t.parentDocumentId], foreignColumns: [t.organizationId, t.id] }),
+    check("documents_size_positive", sql`${t.sizeBytes} >= 0`),
+    // Keys always start with the owning organization, so a row can never point at another tenant's file.
+    check("documents_key_in_org", sql`${t.storageKey} like ${t.organizationId}::text || '/%'`),
+    pgPolicy("documents_tenant_isolation", { to: appRole, using: currentOrg, withCheck: currentOrg }),
+  ],
+);

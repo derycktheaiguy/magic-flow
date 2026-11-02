@@ -294,13 +294,14 @@ Tokens are encrypted at rest. See the encryption note at the end.
 Per-contact and per-job vault.
 ```
 id, organization_id,
-subject_type (enum: contact, job), subject_id,
+subject_type (enum: contact, company, job, opportunity), subject_id,
 storage_key (S3-compatible object key), file_name, mime_type, size_bytes,
-doc_type (enum: blueprint, insurance, contract, photo, permit, estimate, invoice, other),
+doc_type (enum: blueprint, insurance, contract, photo, permit, estimate, invoice, other), title,
 version int default 1, parent_document_id (nullable, previous version),
 annotations jsonb (photo markup), taken_at, geo jsonb,
-uploaded_by (profile), created_at, deleted_at
+uploaded_by (profile), created_at, updated_at, deleted_at
 ```
+storage_key always starts with `<organization_id>/` (check constraint), so a row can never point at another tenant's file. File types come from an allowlist by extension; anything a browser could run (HTML, SVG, scripts) is refused.
 
 ### document_extractions (Phase 2)
 AI-extracted fields from uploaded documents.

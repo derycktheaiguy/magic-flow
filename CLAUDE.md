@@ -39,7 +39,7 @@ Decisions in v1 must not block steps 2 and 3: keep RLS and `organization_id` eve
 
 1. **Security at the foundation, not bolted on.** Multi-tenant isolation is enforced at the database layer with Postgres Row-Level Security on every table. The application layer is the second line of defense, never the only one.
 2. **One schema everywhere.** Cloud and local run the same PostgreSQL schema and the same queries. No per-environment data-layer forks.
-3. **One storage interface everywhere.** Document uploads use an S3-compatible interface. Supabase Storage in the cloud, MinIO in Docker. The upload and retrieval code is written once.
+3. **One storage interface everywhere.** Document uploads use an S3-compatible interface. Supabase Storage (or any S3 service) in the cloud, SeaweedFS in Docker. The upload and retrieval code is written once.
 4. **Provider-agnostic everything, through adapters.** Every external capability (AI models, voice and telephony, email, SMS, calendar sync) sits behind its own adapter interface with a provider registry. No feature imports a vendor SDK directly. AI runs through one gateway that speaks the OpenAI-compatible spec. Adding a provider means writing one small adapter that satisfies the interface and registering it by name. Swapping DeepSeek for local Ollama, or ElevenLabs for Vapi, is a config change, never a code change. This is the future-proofing rule: maximize providers, lock in none.
 5. **Every lead channel funnels to one intake.** Website chatbot, inbound voice agent, manual entry, and voice-fill all write to the same leads pipeline through one interface.
 6. **Every outbound touch flows through one sequencing engine.** Nurture steps, re-engagement campaigns, and stage-based follow-ups share one engine, one template store, and one activity log.
@@ -55,7 +55,7 @@ Decisions in v1 must not block steps 2 and 3: keep RLS and `organization_id` eve
 - **Framework:** Next.js 15, App Router. UI, API routes, and PWA from one codebase.
 - **Database:** PostgreSQL 16 with the `pgvector` extension for retrieval.
 - **Cloud data platform:** Supabase (Postgres, Auth, Storage, Realtime, Row-Level Security).
-- **Local data platform:** Postgres + MinIO + a self-hosted auth path, orchestrated by Docker Compose.
+- **Local data platform:** Postgres + SeaweedFS (S3-compatible storage) + a self-hosted auth path, orchestrated by Docker Compose.
 - **ORM / data access:** Drizzle ORM. Typed, migration-first, works cleanly against raw Postgres and Supabase.
 - **UI:** React with Tailwind CSS and shadcn/ui as the component base. Theming through CSS variable tokens so the selectable themes and per-tenant brand swap without touching components.
 - **AI gateway:** internal module speaking OpenAI-compatible chat/completions and embeddings.
@@ -106,6 +106,6 @@ magic-flow/
     license/                license file verification and update entitlement
   components/               shadcn/ui based design system
   workers/                  background job handlers
-  docker/                   Dockerfile, docker-compose.yml, MinIO, Postgres
+  docker/                   Dockerfile, docker-compose.yml, SeaweedFS, Postgres
   public/                   PWA manifest, brand assets
 ```

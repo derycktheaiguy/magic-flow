@@ -33,7 +33,8 @@ Order for the rest of Phase 1: the usable core first (boards, jobs and tasks, ca
 - [ ] Production and billing boards and job workflows per job type: land with Projects, since those boards hold jobs. Stage editing in Settings > Boards lands with them.
 - [ ] Projects: `jobs`, `job_phases`, `tasks`. Job detail with phases, tasks, timeline.
 - [ ] Native calendar: `calendar_events`, `event_attendees`. Month, week, and crew views; link events to contacts and jobs.
-- [ ] Document vault: `documents` plus `lib/storage` against S3-compatible backend. Upload, list, download by signed URL, `doc_type`, versions, camera capture. Works on cloud and local (MinIO).
+- [x] Document vault: `documents` plus `lib/storage` (S3 adapter and provider registry). Files and photos on contacts, companies and deals (the deal page also shows the client's files), camera capture, drag and drop, photo viewer, PDFs in the browser, `doc_type`, trash. Downloads stream through an organization check instead of public links. Local storage is SeaweedFS in Docker (MinIO stopped publishing free images in October 2025).
+- [ ] Vault follow-ups: files on jobs (with Projects), version history, trash purge job, thumbnails for large photos, HEIC preview.
 - [ ] Tier 1 customization by hand: custom fields, custom record types, saved views, tags and picklists, all configurable in Settings > Fields and records.
 - [ ] CSV import and export (`lib/data`): mapping, presets, dedupe, dry run, background run, error CSV, undo by batch; list and entity export; full backup export. Settings > Data.
 - [ ] Basic automations engine (`lib/automations`): record and stage triggers, create-task and change-stage actions, run history.

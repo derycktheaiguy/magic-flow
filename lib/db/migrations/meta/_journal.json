@@ -50,6 +50,13 @@
       "when": 1793604447839,
       "tag": "0006_sales_pipeline",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1793605577383,
+      "tag": "0007_document_vault",
+      "breakpoints": true
     }
   ]
 }
