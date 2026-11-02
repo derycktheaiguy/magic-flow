@@ -12,10 +12,6 @@ import { profiles } from "@/lib/db/schema";
 
 export const metadata = { title: "Dashboard" };
 
-const COMING = [
-  { icon: CalendarDays, title: "Calendar", text: "Site visits, crews, inspections and deliveries." },
-];
-
 export default async function Dashboard() {
   const { name, role, boardId, sales, jobs, tasks } = await tenantQuery(async (tx, s) => {
     const [me] = await tx.select({ name: profiles.fullName }).from(profiles).where(eq(profiles.id, s.profileId));
@@ -90,20 +86,20 @@ export default async function Dashboard() {
             </Link>
           </CardContent>
         </Card>
-        {COMING.map(({ icon: Icon, title, text }) => (
-          <Card key={title}>
-            <CardHeader>
-              <span className="mb-2 grid size-10 place-items-center rounded-lg bg-accent text-accent-foreground">
-                <Icon className="size-5" />
-              </span>
-              <CardTitle>{title}</CardTitle>
-              <CardDescription>{text}</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <span className="text-sm font-medium text-muted-foreground">Arrives in Phase 1</span>
-            </CardContent>
-          </Card>
-        ))}
+        <Card>
+          <CardHeader>
+            <span className="mb-2 grid size-10 place-items-center rounded-lg bg-primary text-primary-foreground">
+              <CalendarDays className="size-5" />
+            </span>
+            <CardTitle>Calendar</CardTitle>
+            <CardDescription>Site visits, crews, inspections and deliveries.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Link href="/calendar" className={buttonVariants({ size: "sm" })}>
+              Open calendar
+            </Link>
+          </CardContent>
+        </Card>
       </div>
       {(role === "owner" || role === "admin") && (
         <Card>

@@ -7,6 +7,7 @@ import { askAction } from "@/app/(app)/assistant/actions";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/native";
 import type { AskSubject } from "@/lib/ai/assistant";
+import { RichText } from "./rich-text";
 import { cn } from "@/lib/utils";
 
 type Msg = { id: string; role: string; content: string };
@@ -96,13 +97,14 @@ export function ChatPanel({
           >
             <div
               className={cn(
-                "max-w-[85%] rounded-2xl px-4 py-2.5 text-sm whitespace-pre-wrap break-words",
+                "max-w-[85%] rounded-2xl px-4 py-2.5 text-sm break-words",
                 m.role === "user"
-                  ? "rounded-br-sm bg-primary text-primary-foreground"
+                  ? "rounded-br-sm bg-primary whitespace-pre-wrap text-primary-foreground"
                   : "rounded-bl-sm bg-muted",
               )}
             >
-              {m.content}
+              {/* Your own words stay exactly as typed; replies get formatting. */}
+              {m.role === "user" ? m.content : <RichText text={m.content} />}
             </div>
           </div>
         ))}
@@ -141,7 +143,7 @@ export function ChatPanel({
           }}
           rows={2}
           aria-label="Ask the assistant"
-          placeholder="Ask about this client, write a text, plan the next step…"
+          placeholder={subject ? "Ask about this record, write a text, plan the next step…" : "Ask anything, write a text, plan your day…"}
           className="min-h-11 resize-none"
         />
         <Button
