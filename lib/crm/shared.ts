@@ -6,6 +6,9 @@ export const CONTACT_TYPES = ["lead", "customer", "past_client"] as const;
 export const LIFECYCLE_STAGES = ["new", "contacted", "qualified", "estimating", "proposal", "won", "lost", "dormant"] as const;
 export const CONTACT_SOURCES = ["website_chatbot", "voice_agent", "manual", "referral", "import", "other"] as const;
 export type LifecycleStage = (typeof LIFECYCLE_STAGES)[number];
+export const STANDINGS = ["good", "watch", "do_not_service"] as const;
+export const EMAIL_CONSENTS = ["unknown", "subscribed", "unsubscribed"] as const;
+export const SMS_CONSENTS = ["unknown", "consented", "opted_out"] as const;
 
 export const LABELS: Record<string, string> = {
   customer: "Customer",
@@ -28,6 +31,14 @@ export const LABELS: Record<string, string> = {
   manual: "Manual entry",
   referral: "Referral",
   import: "Import",
+  good: "Good client",
+  watch: "Be careful",
+  do_not_service: "Do not serve",
+  unknown: "Not asked yet",
+  subscribed: "Yes, send marketing email",
+  unsubscribed: "Unsubscribed",
+  consented: "Agreed to marketing texts",
+  opted_out: "Opted out of texts",
 };
 export const label = (v: string) => LABELS[v] ?? v;
 
@@ -110,6 +121,10 @@ export const contactInput = z.object({
   source: z.enum(CONTACT_SOURCES),
   address: addressSchema,
   tags: tagListSchema,
+  standing: z.enum(STANDINGS).default("good"),
+  standingReason: optional(500),
+  emailConsent: z.enum(EMAIL_CONSENTS).default("unknown"),
+  smsConsent: z.enum(SMS_CONSENTS).default("unknown"),
 });
 export type ContactInput = z.infer<typeof contactInput>;
 

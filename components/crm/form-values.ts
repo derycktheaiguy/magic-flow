@@ -19,6 +19,10 @@ export type ContactFormValues = {
   address: Address;
   tags: string[];
   customFields: Record<string, unknown>;
+  standing: string;
+  standingReason: string | null;
+  emailConsent: string;
+  smsConsent: string;
 };
 
 export const EMPTY_CONTACT: ContactFormValues = {
@@ -36,6 +40,10 @@ export const EMPTY_CONTACT: ContactFormValues = {
   address: {},
   tags: [],
   customFields: {},
+  standing: "good",
+  standingReason: null,
+  emailConsent: "unknown",
+  smsConsent: "unknown",
 };
 
 export type CompanyFormValues = {

@@ -88,10 +88,23 @@ export async function updateContact(
   const before = await getContact(tx, id);
   if (!before) return false;
   const { tags, ...fields } = input;
+  const consentChanged = before.emailConsent !== fields.emailConsent || before.smsConsent !== fields.smsConsent;
   await tx
     .update(contacts)
-    .set({ ...fields, customFields, updatedAt: new Date() })
+    .set({ ...fields, customFields, ...(consentChanged && { consentUpdatedAt: new Date() }), updatedAt: new Date() })
     .where(eq(contacts.id, id));
+  if (before.standing !== fields.standing)
+    await addActivity(tx, ctx, { type: "contact", id }, {
+      type: "status_change",
+      body: `${label(before.standing)} → ${label(fields.standing)}${fields.standingReason ? `: ${fields.standingReason}` : ""}`,
+      metadata: { field: "standing", from: before.standing, to: fields.standing },
+    });
+  if (consentChanged)
+    await addActivity(tx, ctx, { type: "contact", id }, {
+      type: "system",
+      body: `Marketing permission: email ${label(fields.emailConsent).toLowerCase()}, texts ${label(fields.smsConsent).toLowerCase()}`,
+      metadata: { field: "consent", email: fields.emailConsent, sms: fields.smsConsent },
+    });
   await setTags(tx, ctx, { type: "contact", id }, tags);
   if (before.lifecycleStage !== fields.lifecycleStage)
     await addActivity(tx, ctx, { type: "contact", id }, {

@@ -10,6 +10,8 @@ import {
   Plus,
   UserRound,
   UsersRound,
+  Megaphone,
+  ShieldAlert,
 } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -141,6 +143,22 @@ export default async function ContactPage({
         )}
       </div>
 
+      {c.standing !== "good" && (
+        <div
+          role="note"
+          className={
+            c.standing === "do_not_service"
+              ? "flex items-start gap-3 rounded-xl border border-destructive/40 bg-destructive/10 p-4 text-sm"
+              : "flex items-start gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm"
+          }
+        >
+          <ShieldAlert className={c.standing === "do_not_service" ? "mt-0.5 size-5 shrink-0 text-destructive" : "mt-0.5 size-5 shrink-0 text-amber-700 dark:text-amber-300"} aria-hidden />
+          <p>
+            <span className="font-semibold">{label(c.standing)}.</span> {c.standingReason ? c.standingReason.replace(/([^.!?])$/, "$1.") : "No reason noted."}
+            {c.standing === "do_not_service" && " Left out of every marketing list."}
+          </p>
+        </div>
+      )}
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
         <div className="grid h-fit gap-5">
           <Card>
@@ -228,6 +246,9 @@ export default async function ContactPage({
                     </ul>
                   </Detail>
                 )}
+                <Detail icon={Megaphone} term="Marketing">
+                  {`Email: ${label(c.emailConsent).toLowerCase()} · Texts: ${label(c.smsConsent).toLowerCase()}`}
+                </Detail>
                 <Detail icon={UserRound} term="Owner">
                   {c.ownerName}
                 </Detail>

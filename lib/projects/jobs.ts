@@ -8,7 +8,23 @@ import { contacts, jobPhases, jobs, pipelineStages, pipelines, profiles } from "
 import type { TenantContext, Tx } from "@/lib/db/tenant";
 import { todayISO } from "@/lib/format";
 
-export const JOB_TYPES = ["remodel", "new_build", "deck", "roof", "insurance_roof", "light_commercial", "other"] as const;
+export const JOB_TYPES = [
+  "roof",
+  "insurance_roof",
+  "siding",
+  "gutters",
+  "windows_doors",
+  "painting",
+  "deck",
+  "fence",
+  "concrete",
+  "kitchen_bath",
+  "flooring",
+  "remodel",
+  "new_build",
+  "light_commercial",
+  "other",
+] as const;
 export const JOB_STATUSES = ["planning", "scheduled", "in_progress", "on_hold", "complete", "cancelled"] as const;
 export type JobStatus = (typeof JOB_STATUSES)[number];
 export const JOB_LABELS: Record<string, string> = {
@@ -19,6 +35,14 @@ export const JOB_LABELS: Record<string, string> = {
   insurance_roof: "Insurance roof",
   light_commercial: "Light commercial",
   other: "Other",
+  siding: "Siding",
+  gutters: "Gutters",
+  windows_doors: "Windows and doors",
+  painting: "Painting",
+  fence: "Fence",
+  concrete: "Concrete",
+  kitchen_bath: "Kitchen or bath",
+  flooring: "Flooring",
   planning: "Planning",
   scheduled: "Scheduled",
   in_progress: "In progress",
@@ -38,6 +62,14 @@ export const PHASE_TEMPLATES: Record<string, string[]> = {
   remodel: ["Pre-construction", "Demo", "Rough-in", "Finishes", "Punch list"],
   new_build: ["Pre-construction", "Foundation", "Framing", "Dry-in", "Rough-in", "Finishes", "Closeout"],
   light_commercial: ["Pre-construction", "Rough-in", "Finishes", "Inspections", "Closeout"],
+  siding: ["Tear-off", "Wrap and trim", "Siding install", "Cleanup and walkthrough"],
+  gutters: ["Remove old gutters", "Install gutters and downspouts", "Walkthrough"],
+  windows_doors: ["Measure and order", "Removal", "Install and trim", "Walkthrough"],
+  painting: ["Prep and repairs", "Prime", "Paint", "Touch-up and walkthrough"],
+  fence: ["Locate utilities", "Posts", "Panels and gates", "Walkthrough"],
+  concrete: ["Permit", "Form and grade", "Pour and finish", "Cure and cleanup"],
+  kitchen_bath: ["Design and order", "Demo", "Rough-in", "Cabinets and tile", "Fixtures and punch list"],
+  flooring: ["Measure and order", "Remove old floor", "Install", "Trim and walkthrough"],
   other: ["Prep", "Work", "Punch list"],
 };
 

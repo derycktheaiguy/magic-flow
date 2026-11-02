@@ -6,7 +6,7 @@ import { CustomFieldInputs } from "@/components/app/custom-field-inputs";
 import { FormMessage, SubmitButton, type FormState } from "@/components/app/form-bits";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { CONTACT_SOURCES, CONTACT_TYPES, LIFECYCLE_STAGES } from "@/lib/crm/shared";
+import { CONTACT_SOURCES, CONTACT_TYPES, EMAIL_CONSENTS, LIFECYCLE_STAGES, SMS_CONSENTS, STANDINGS } from "@/lib/crm/shared";
 import type { FieldDef } from "@/lib/extensions/custom-fields";
 import { fromSubmitted, type ContactFormValues } from "./form-values";
 import { AlternatesField } from "./alternates-field";
@@ -85,6 +85,27 @@ export function ContactForm({
           <div className="sm:col-span-2">
             <TagsField defaultValue={values.tags} suggestions={tagSuggestions} state={state} />
           </div>
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle>Relationship and marketing</CardTitle>
+        </CardHeader>
+        <CardContent className="grid gap-4 sm:grid-cols-2">
+          <SelectField name="standing" title="Would you work for them again?" state={state} defaultValue={values.standing} options={STANDINGS} />
+          <TextField
+            name="standingReason"
+            title="Why (private to your team)"
+            state={state}
+            defaultValue={values.standingReason}
+            placeholder="Didn't pay final invoice, hard to work with…"
+            autoComplete="off"
+          />
+          <SelectField name="emailConsent" title="Marketing email" state={state} defaultValue={values.emailConsent} options={EMAIL_CONSENTS} />
+          <SelectField name="smsConsent" title="Marketing texts" state={state} defaultValue={values.smsConsent} options={SMS_CONSENTS} />
+          <p className="text-xs text-muted-foreground sm:col-span-2">
+            &quot;Do not serve&quot; keeps them off every marketing list. Only mark texts as agreed when the client said yes to marketing texts.
+          </p>
         </CardContent>
       </Card>
       <Card>

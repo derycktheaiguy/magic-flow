@@ -78,6 +78,8 @@ type (enum: lead, customer, past_client),
 lifecycle_stage (enum: new, contacted, qualified, estimating, proposal, won, lost, dormant),
 source (enum: website_chatbot, voice_agent, manual, referral, import, other),
 owner_id (profile, assigned rep),
+standing (enum: good, watch, do_not_service), standing_reason (private; do_not_service is never in an audience),
+email_consent (enum: unknown, subscribed, unsubscribed), sms_consent (enum: unknown, consented, opted_out), consent_updated_at,
 ai_score numeric(5,2) (nullable, 0 to 100),
 custom_fields jsonb, import_batch_id,
 last_activity_at, created_at, updated_at, deleted_at
@@ -461,6 +463,14 @@ Why a lead looks like a poor use of time, from behavior only (AI_FEATURES, featu
 id, organization_id, contact_id, level (enum: watch, red),
 reasons jsonb (each: signal, detail, evidence ids), score numeric(5,2),
 status (enum: open, dismissed, confirmed), reviewed_by (nullable), review_note, created_at, updated_at
+```
+
+### audiences
+Saved marketing lists: a filter over contacts, re-evaluated on every use.
+```
+id, organization_id, name, description,
+filters jsonb (types, stages, sources, tagsAny, jobTypesDone, jobTypesNotDone, lastJobMonthsMin/Max, cities, zips, channel, includeWatch),
+created_by, created_at, updated_at, deleted_at
 ```
 
 ## J. Extensions and customization

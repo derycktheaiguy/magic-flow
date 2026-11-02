@@ -299,6 +299,11 @@ export const lifecycleStageEnum = pgEnum("lifecycle_stage", [
   "dormant",
 ]);
 export const contactSourceEnum = pgEnum("contact_source", ["website_chatbot", "voice_agent", "manual", "referral", "import", "other"]);
+// How the company feels about working for a client again, and whether the
+// client agreed to marketing. "do_not_service" keeps them out of every audience.
+export const clientStandingEnum = pgEnum("client_standing", ["good", "watch", "do_not_service"]);
+export const emailConsentEnum = pgEnum("email_consent", ["unknown", "subscribed", "unsubscribed"]);
+export const smsConsentEnum = pgEnum("sms_consent", ["unknown", "consented", "opted_out"]);
 export const activitySubjectEnum = pgEnum("activity_subject", ["contact", "company", "job", "opportunity"]);
 export const activityTypeEnum = pgEnum("activity_type", ["note", "call", "email", "sms", "meeting", "status_change", "system"]);
 
@@ -352,6 +357,11 @@ export const contacts = pgTable(
     lifecycleStage: lifecycleStageEnum("lifecycle_stage").notNull().default("new"),
     source: contactSourceEnum("source").notNull().default("manual"),
     ownerId: uuid("owner_id"),
+    standing: clientStandingEnum("standing").notNull().default("good"),
+    standingReason: text("standing_reason"),
+    emailConsent: emailConsentEnum("email_consent").notNull().default("unknown"),
+    smsConsent: smsConsentEnum("sms_consent").notNull().default("unknown"),
+    consentUpdatedAt: timestamp("consent_updated_at", { withTimezone: true }),
     aiScore: numeric("ai_score", { precision: 5, scale: 2 }),
     customFields: jsonb("custom_fields").notNull().default({}),
     importBatchId: uuid("import_batch_id"),
@@ -444,7 +454,23 @@ export const taggables = pgTable(
 // production and billing boards hold jobs once Projects lands.
 
 export const pipelineKindEnum = pgEnum("pipeline_kind", ["sales", "production", "billing"]);
-export const jobTypeEnum = pgEnum("job_type", ["remodel", "new_build", "deck", "roof", "insurance_roof", "light_commercial", "other"]);
+export const jobTypeEnum = pgEnum("job_type", [
+  "remodel",
+  "new_build",
+  "deck",
+  "roof",
+  "insurance_roof",
+  "light_commercial",
+  "other",
+  "siding",
+  "gutters",
+  "windows_doors",
+  "painting",
+  "fence",
+  "concrete",
+  "kitchen_bath",
+  "flooring",
+]);
 export const opportunityStatusEnum = pgEnum("opportunity_status", ["open", "won", "lost"]);
 
 export const pipelines = pgTable(
@@ -753,5 +779,45 @@ export const eventAttendees = pgTable(
     foreignKey({ name: "event_attendees_profile_same_org", columns: [t.organizationId, t.profileId], foreignColumns: [profiles.organizationId, profiles.id] }),
     check("event_attendees_someone", sql`${t.profileId} is not null or ${t.externalName} is not null or ${t.externalEmail} is not null`),
     pgPolicy("event_attendees_tenant_isolation", { to: appRole, using: currentOrg, withCheck: currentOrg }),
+  ],
+);
+
+// ---------------------------------------------------------------------------
+// Marketing audiences: saved filters over contacts. The Phase 2 campaign
+// engine sends to them; for now they preview and export.
+
+export type AudienceFilters = {
+  types?: string[];
+  stages?: string[];
+  tagsAny?: string[];
+  jobTypesDone?: string[];
+  jobTypesNotDone?: string[];
+  lastJobMonthsMin?: number;
+  lastJobMonthsMax?: number;
+  cities?: string[];
+  zips?: string[];
+  sources?: string[];
+  channel?: "email" | "sms" | "mail" | "any";
+  includeWatch?: boolean;
+};
+
+export const audiences = pgTable(
+  "audiences",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id),
+    name: text("name").notNull(),
+    description: text("description"),
+    filters: jsonb("filters").$type<AudienceFilters>().notNull().default({}),
+    createdBy: uuid("created_by"),
+    ...timestamps,
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+  },
+  (t) => [
+    unique("audiences_org_id").on(t.organizationId, t.id),
+    foreignKey({ name: "audiences_creator_same_org", columns: [t.organizationId, t.createdBy], foreignColumns: [profiles.organizationId, profiles.id] }),
+    pgPolicy("audiences_tenant_isolation", { to: appRole, using: currentOrg, withCheck: currentOrg }),
   ],
 );
