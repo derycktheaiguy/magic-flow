@@ -7,6 +7,7 @@ import type { FormState } from "@/components/app/form-bits";
 import { tenantQuery } from "@/lib/auth/session";
 import { addActivity, deleteOwnNote, NOTE_TYPES, setPinned } from "@/lib/crm/activities";
 import { getCompany } from "@/lib/crm/companies";
+import { getDeal } from "@/lib/boards/deals";
 import { getContact } from "@/lib/crm/contacts";
 import { CRM_NOTE_TAKERS, isUuid } from "@/lib/crm/shared";
 import type { Subject } from "@/lib/crm/tags";
@@ -17,15 +18,18 @@ const noteSchema = z.object({
   body: z.string().trim().min(1, "Write something first.").max(10000),
 });
 
-const pathFor = (s: Subject) => `/${s.type === "company" ? "companies" : "contacts"}/${s.id}`;
+const PATHS: Partial<Record<Subject["type"], string>> = { contact: "contacts", company: "companies", opportunity: "deals" };
+const pathFor = (s: Subject) => `/${PATHS[s.type] ?? "contacts"}/${s.id}`;
+
+const exists = (tx: Parameters<Parameters<typeof tenantQuery>[0]>[0], s: Subject) =>
+  s.type === "contact" ? getContact(tx, s.id) : s.type === "company" ? getCompany(tx, s.id) : s.type === "opportunity" ? getDeal(tx, s.id) : null;
 
 export async function addNoteAction(subject: Subject, _: FormState, form: FormData): Promise<FormState> {
-  if ((subject.type !== "contact" && subject.type !== "company") || !isUuid(subject.id)) return { error: "Notes are not available here yet." };
+  if (!(subject.type in PATHS) || !isUuid(subject.id)) return { error: "Notes are not available here yet." };
   const parsed = noteSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { fieldErrors: { body: parsed.error.issues[0].message } };
   const r = await tenantQuery(async (tx, s) => {
-    const exists = subject.type === "contact" ? await getContact(tx, subject.id) : await getCompany(tx, subject.id);
-    if (!exists) return null;
+    if (!(await exists(tx, subject))) return null;
     return addActivity(tx, s, subject, parsed.data);
   }, CRM_NOTE_TAKERS);
   if (!r) return { error: "This record was removed." };

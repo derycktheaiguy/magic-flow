@@ -4,20 +4,23 @@ import Link from "next/link";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { tenantQuery } from "@/lib/auth/session";
+import { ensureSalesBoard, forecast, getBoard, money } from "@/lib/boards/deals";
 import { profiles } from "@/lib/db/schema";
 
 export const metadata = { title: "Dashboard" };
 
 const COMING = [
-  { icon: FolderKanban, title: "Boards", text: "Sales, production and billing boards you drag jobs across." },
   { icon: HardHat, title: "Jobs", text: "Phases, tasks, documents and photos for every job." },
   { icon: CalendarDays, title: "Calendar", text: "Site visits, crews, inspections and deliveries." },
 ];
 
 export default async function Dashboard() {
-  const { name, role } = await tenantQuery(async (tx, s) => {
+  const { name, role, boardId, sales } = await tenantQuery(async (tx, s) => {
     const [me] = await tx.select({ name: profiles.fullName }).from(profiles).where(eq(profiles.id, s.profileId));
-    return { name: me.name.split(" ")[0], role: s.role };
+    const boardId = await ensureSalesBoard(tx, s);
+    const board = await getBoard(tx, boardId);
+    const cards = board?.cards ?? [];
+    return { name: me.name.split(" ")[0], role: s.role, boardId, sales: { ...forecast(cards), open: cards.filter((c) => c.status === "open").length, openValue: forecast(cards).open } };
   });
   return (
     <div className="mx-auto grid max-w-6xl gap-6">
@@ -26,6 +29,22 @@ export default async function Dashboard() {
         <p className="text-muted-foreground">Your workspace is set up. Here is what comes next.</p>
       </div>
       <div className="grid gap-4 sm:grid-cols-3">
+        <Card>
+          <CardHeader>
+            <span className="mb-2 grid size-10 place-items-center rounded-lg bg-primary text-primary-foreground">
+              <FolderKanban className="size-5" />
+            </span>
+            <CardTitle>Sales board</CardTitle>
+            <CardDescription>
+              {sales.open} open {sales.open === 1 ? "deal" : "deals"} worth {money(sales.openValue)}. Forecast {money(sales.weighted)}.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Link href={`/boards/${boardId}`} className={buttonVariants({ size: "sm" })}>
+              Open the board
+            </Link>
+          </CardContent>
+        </Card>
         {COMING.map(({ icon: Icon, title, text }) => (
           <Card key={title}>
             <CardHeader>

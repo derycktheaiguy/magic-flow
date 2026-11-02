@@ -29,7 +29,8 @@ Goal: a contractor can move their whole book of business in and run it day to da
 - [x] Notes and alternate contacts: pinned notes on every record, up to six alternate contact people per client, searchable.
 
 Order for the rest of Phase 1: the usable core first (boards, jobs and tasks, calendar, documents, import), then the AI layer, then the Salesforce-grade controls. The owner runs TCF on it as soon as the usable core lands.
-- [ ] Boards: `pipelines` (sales, production, billing), `pipeline_stages`, `opportunities`. Drag between stages. Job workflows per job type.
+- [x] Sales boards: `pipelines`, `pipeline_stages`, `opportunities`. Default sales board, drag between stages (stage picker on phones), days in stage, lost reasons, open value and weighted forecast, deals on the contact record, won deals turn the lead into a customer.
+- [ ] Production and billing boards and job workflows per job type: land with Projects, since those boards hold jobs. Stage editing in Settings > Boards lands with them.
 - [ ] Projects: `jobs`, `job_phases`, `tasks`. Job detail with phases, tasks, timeline.
 - [ ] Native calendar: `calendar_events`, `event_attendees`. Month, week, and crew views; link events to contacts and jobs.
 - [ ] Document vault: `documents` plus `lib/storage` against S3-compatible backend. Upload, list, download by signed URL, `doc_type`, versions, camera capture. Works on cloud and local (MinIO).

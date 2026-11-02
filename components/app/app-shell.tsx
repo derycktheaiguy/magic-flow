@@ -20,7 +20,7 @@ const NAV = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
   { href: "/contacts", label: "Contacts", icon: Users },
   { href: "/companies", label: "Companies", icon: Building2 },
-  { href: "/boards", label: "Boards", icon: FolderKanban, phase: 1 },
+  { href: "/boards", label: "Boards", icon: FolderKanban },
   { href: "/jobs", label: "Jobs", icon: HardHat, phase: 1 },
   { href: "/calendar", label: "Calendar", icon: CalendarDays, phase: 1 },
   { href: "/settings", label: "Settings", icon: Settings },

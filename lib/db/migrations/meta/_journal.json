@@ -43,6 +43,13 @@
       "when": 1793603996493,
       "tag": "0005_alternates_pinned_notes",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1793604447839,
+      "tag": "0006_sales_pipeline",
+      "breakpoints": true
     }
   ]
 }

@@ -105,7 +105,7 @@ tag names are unique per organization, case-insensitively
 ### pipelines and pipeline_stages
 Customizable per organization. Pipelines are the boards: sales boards hold opportunities, production and billing boards hold jobs. Each job type can have its own production workflow.
 ```
-pipelines: id, organization_id, name, is_default,
+pipelines: id, organization_id, name, is_default (one per kind), position, archived_at,
            kind (enum: sales, production, billing),
            job_type (nullable, same enum as jobs.type, production boards only)
 pipeline_stages: id, organization_id, pipeline_id, name, position int,
@@ -120,6 +120,7 @@ pipeline_id, stage_id, title,
 value numeric(14,2), probability numeric(5,2),
 ai_score numeric(5,2), expected_close_date,
 owner_id (profile), status (enum: open, won, lost), lost_reason,
+stage_entered_at (drives days in stage), closed_at,
 custom_fields jsonb, import_batch_id,
 created_at, updated_at, deleted_at
 ```

@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import {
   boolean,
   check,
+  date,
   foreignKey,
   index,
   inet,
@@ -371,5 +372,101 @@ export const taggables = pgTable(
     foreignKey({ name: "taggables_tag_same_org", columns: [t.organizationId, t.tagId], foreignColumns: [tags.organizationId, tags.id] }).onDelete("cascade"),
     index("taggables_subject").on(t.subjectType, t.subjectId),
     pgPolicy("taggables_tenant_isolation", { to: appRole, using: currentOrg, withCheck: currentOrg }),
+  ],
+);
+
+// ---------------------------------------------------------------------------
+// Sales pipeline. Pipelines are the boards: sales boards hold opportunities,
+// production and billing boards hold jobs once Projects lands.
+
+export const pipelineKindEnum = pgEnum("pipeline_kind", ["sales", "production", "billing"]);
+export const jobTypeEnum = pgEnum("job_type", ["remodel", "new_build", "deck", "roof", "insurance_roof", "light_commercial", "other"]);
+export const opportunityStatusEnum = pgEnum("opportunity_status", ["open", "won", "lost"]);
+
+export const pipelines = pgTable(
+  "pipelines",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id),
+    name: text("name").notNull(),
+    kind: pipelineKindEnum("kind").notNull().default("sales"),
+    jobType: jobTypeEnum("job_type"),
+    isDefault: boolean("is_default").notNull().default(false),
+    position: integer("position").notNull().default(0),
+    ...timestamps,
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
+  },
+  (t) => [
+    unique("pipelines_org_id").on(t.organizationId, t.id),
+    // One default board per kind.
+    uniqueIndex("pipelines_one_default").on(t.organizationId, t.kind).where(sql`${t.isDefault}`),
+    pgPolicy("pipelines_tenant_isolation", { to: appRole, using: currentOrg, withCheck: currentOrg }),
+  ],
+);
+
+export const pipelineStages = pgTable(
+  "pipeline_stages",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id),
+    pipelineId: uuid("pipeline_id").notNull(),
+    name: text("name").notNull(),
+    position: integer("position").notNull(),
+    probabilityDefault: numeric("probability_default", { precision: 5, scale: 2 }).notNull().default("0"),
+    isWon: boolean("is_won").notNull().default(false),
+    isLost: boolean("is_lost").notNull().default(false),
+    ...timestamps,
+  },
+  (t) => [
+    index("pipeline_stages_pipeline").on(t.pipelineId, t.position),
+    unique("pipeline_stages_org_pipeline_id").on(t.organizationId, t.pipelineId, t.id),
+    foreignKey({ name: "pipeline_stages_pipeline_same_org", columns: [t.organizationId, t.pipelineId], foreignColumns: [pipelines.organizationId, pipelines.id] }).onDelete("cascade"),
+    check("pipeline_stages_probability_range", sql`${t.probabilityDefault} between 0 and 100`),
+    check("pipeline_stages_won_or_lost", sql`not (${t.isWon} and ${t.isLost})`),
+    pgPolicy("pipeline_stages_tenant_isolation", { to: appRole, using: currentOrg, withCheck: currentOrg }),
+  ],
+);
+
+export const opportunities = pgTable(
+  "opportunities",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id),
+    contactId: uuid("contact_id").notNull(),
+    companyId: uuid("company_id"),
+    pipelineId: uuid("pipeline_id").notNull(),
+    stageId: uuid("stage_id").notNull(),
+    title: text("title").notNull(),
+    value: numeric("value", { precision: 14, scale: 2 }),
+    probability: numeric("probability", { precision: 5, scale: 2 }),
+    aiScore: numeric("ai_score", { precision: 5, scale: 2 }),
+    expectedCloseDate: date("expected_close_date"),
+    ownerId: uuid("owner_id"),
+    status: opportunityStatusEnum("status").notNull().default("open"),
+    lostReason: text("lost_reason"),
+    stageEnteredAt: timestamp("stage_entered_at", { withTimezone: true }).notNull().defaultNow(),
+    closedAt: timestamp("closed_at", { withTimezone: true }),
+    customFields: jsonb("custom_fields").notNull().default({}),
+    importBatchId: uuid("import_batch_id"),
+    ...timestamps,
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+  },
+  (t) => [
+    index("opportunities_board").on(t.pipelineId, t.stageId),
+    index("opportunities_contact").on(t.contactId),
+    unique("opportunities_org_id").on(t.organizationId, t.id),
+    foreignKey({ name: "opportunities_stage_same_pipeline", columns: [t.organizationId, t.pipelineId, t.stageId], foreignColumns: [pipelineStages.organizationId, pipelineStages.pipelineId, pipelineStages.id] }),
+    foreignKey({ name: "opportunities_contact_same_org", columns: [t.organizationId, t.contactId], foreignColumns: [contacts.organizationId, contacts.id] }),
+    foreignKey({ name: "opportunities_company_same_org", columns: [t.organizationId, t.companyId], foreignColumns: [companies.organizationId, companies.id] }),
+    foreignKey({ name: "opportunities_owner_same_org", columns: [t.organizationId, t.ownerId], foreignColumns: [profiles.organizationId, profiles.id] }),
+    check("opportunities_value_positive", sql`${t.value} is null or ${t.value} >= 0`),
+    check("opportunities_probability_range", sql`${t.probability} is null or ${t.probability} between 0 and 100`),
+    pgPolicy("opportunities_tenant_isolation", { to: appRole, using: currentOrg, withCheck: currentOrg }),
   ],
 );
