@@ -191,6 +191,7 @@ describe("Assistant", () => {
       expect(rec.label).toBe("Bob Hope V");
       expect(rec.text).toContain("Pinned notes:");
       expect(rec.text).toContain("Wife makes the call. Budget 12k.");
+      expect(rec.text).toMatch(/note written by (team member|the system)/);
       expect(rec.text).toContain("phone 405-555-7000");
       const conv = await startConversation(tx, ctx("V"), { type: "contact", id: orgs.V.contact }, "About Bob");
       await addMessage(tx, ctx("V"), conv, { role: "user", content: "Who decides?" });
