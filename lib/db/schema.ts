@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import {
   boolean,
   check,
+  customType,
   date,
   foreignKey,
   index,
@@ -404,6 +405,7 @@ export const activities = pgTable(
     ...timestamps,
   },
   (t) => [
+    unique("activities_org_id").on(t.organizationId, t.id),
     index("activities_subject").on(t.subjectType, t.subjectId, t.occurredAt),
     index("activities_mentions").using("gin", t.mentions),
     foreignKey({ name: "activities_actor_same_org", columns: [t.organizationId, t.actorId], foreignColumns: [profiles.organizationId, profiles.id] }),
@@ -949,5 +951,109 @@ export const aiMessages = pgTable(
       using: sql`organization_id = app.current_org() and exists (select 1 from ai_conversations c where c.id = conversation_id and c.profile_id = app.current_profile())`,
       withCheck: sql`organization_id = app.current_org() and exists (select 1 from ai_conversations c where c.id = conversation_id and c.profile_id = app.current_profile())`,
     }),
+  ],
+);
+
+// ---------------------------------------------------------------------------
+// Agent memory (AI_FEATURES 12). Durable facts the assistant learned from
+// notes, each citing its source, reviewable and correctable by people.
+
+export const aiMemoryScopeEnum = pgEnum("ai_memory_scope", ["org", "contact", "company", "job", "profile"]);
+export const aiMemoryKindEnum = pgEnum("ai_memory_kind", ["fact", "preference", "pattern", "warning"]);
+export const aiMemorySourceEnum = pgEnum("ai_memory_source", ["note", "outcome", "conversation", "user"]);
+export const aiMemoryStatusEnum = pgEnum("ai_memory_status", ["active", "rejected", "superseded"]);
+export const embeddingOwnerEnum = pgEnum("embedding_owner", ["contact", "job", "document", "activity", "note", "ai_memory"]);
+export const noteExtractionStatusEnum = pgEnum("note_extraction_status", ["pending", "running", "done", "failed"]);
+
+export const aiMemories = pgTable(
+  "ai_memories",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id),
+    scope: aiMemoryScopeEnum("scope").notNull(),
+    subjectId: uuid("subject_id"),
+    kind: aiMemoryKindEnum("kind").notNull().default("fact"),
+    body: text("body").notNull(),
+    // { activityIds: [...] } for now; outcome ids join in Phase 2.
+    evidence: jsonb("evidence").notNull().default({}),
+    support: integer("support").notNull().default(1),
+    contradict: integer("contradict").notNull().default(0),
+    confidence: numeric("confidence", { precision: 3, scale: 2 }).notNull().default("0.70"),
+    source: aiMemorySourceEnum("source").notNull().default("note"),
+    status: aiMemoryStatusEnum("status").notNull().default("active"),
+    supersededBy: uuid("superseded_by"),
+    confirmedBy: uuid("confirmed_by"),
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+    useCount: integer("use_count").notNull().default(0),
+    ...timestamps,
+  },
+  (t) => [
+    unique("ai_memories_org_id").on(t.organizationId, t.id),
+    index("ai_memories_subject").on(t.scope, t.subjectId, t.status),
+    check("ai_memories_subject_scope", sql`(${t.scope} = 'org') = (${t.subjectId} is null)`),
+    check("ai_memories_confidence_range", sql`${t.confidence} between 0 and 1`),
+    foreignKey({ name: "ai_memories_confirmer_same_org", columns: [t.organizationId, t.confirmedBy], foreignColumns: [profiles.organizationId, profiles.id] }),
+    // The migration narrows this to ON DELETE SET NULL (superseded_by) so the organization stays.
+    foreignKey({ name: "ai_memories_superseded_same_org", columns: [t.organizationId, t.supersededBy], foreignColumns: [t.organizationId, t.id] }).onDelete("set null"),
+    pgPolicy("ai_memories_tenant_isolation", { to: appRole, using: currentOrg, withCheck: currentOrg }),
+  ],
+);
+
+// pgvector without a fixed size: each install picks its own embedding model
+// (nomic-embed-text is 768 numbers, OpenAI small is 1536). Rows record the
+// model, and search only compares vectors from the same model.
+const vector = customType<{ data: number[]; driverData: string }>({
+  dataType: () => "vector",
+  toDriver: (v) => `[${v.join(",")}]`,
+  fromDriver: (v) => JSON.parse(v),
+});
+
+export const embeddings = pgTable(
+  "embeddings",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id),
+    ownerType: embeddingOwnerEnum("owner_type").notNull(),
+    ownerId: uuid("owner_id").notNull(),
+    chunk: text("chunk").notNull(),
+    embedding: vector("embedding").notNull(),
+    model: text("model").notNull(),
+    dims: integer("dims").notNull(),
+    metadata: jsonb("metadata").notNull().default({}),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("embeddings_owner_model").on(t.organizationId, t.ownerType, t.ownerId, t.model),
+    index("embeddings_model").on(t.organizationId, t.model, t.ownerType),
+    pgPolicy("embeddings_tenant_isolation", { to: appRole, using: currentOrg, withCheck: currentOrg }),
+  ],
+);
+
+// The Postgres-backed queue of notes waiting for fact extraction. A row is
+// written in the same transaction as the note, so nothing is missed if the
+// server restarts before the model call.
+export const noteExtractions = pgTable(
+  "note_extractions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id),
+    activityId: uuid("activity_id").notNull(),
+    status: noteExtractionStatusEnum("status").notNull().default("pending"),
+    attempts: integer("attempts").notNull().default(0),
+    memoryCount: integer("memory_count").notNull().default(0),
+    error: text("error"),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex("note_extractions_activity").on(t.organizationId, t.activityId),
+    index("note_extractions_status").on(t.organizationId, t.status, t.updatedAt),
+    foreignKey({ name: "note_extractions_activity_same_org", columns: [t.organizationId, t.activityId], foreignColumns: [activities.organizationId, activities.id] }).onDelete("cascade"),
+    pgPolicy("note_extractions_tenant_isolation", { to: appRole, using: currentOrg, withCheck: currentOrg }),
   ],
 );

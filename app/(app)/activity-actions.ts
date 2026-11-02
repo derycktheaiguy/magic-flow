@@ -2,8 +2,10 @@
 
 import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { z } from "zod";
 import type { FormState } from "@/components/app/form-bits";
+import { forgetNote, queueNote, runNoteExtractions } from "@/lib/ai/memory";
 import { tenantQuery } from "@/lib/auth/session";
 import { addActivity, deleteOwnNote, NOTE_TYPES, setPinned } from "@/lib/crm/activities";
 import { getCompany } from "@/lib/crm/companies";
@@ -13,6 +15,7 @@ import { getJob } from "@/lib/projects/jobs";
 import { getProperty } from "@/lib/properties/properties";
 import { CRM_NOTE_TAKERS, isUuid } from "@/lib/crm/shared";
 import type { Subject } from "@/lib/crm/tags";
+import { db } from "@/lib/db/client";
 import { activities } from "@/lib/db/schema";
 
 const noteSchema = z.object({
@@ -32,10 +35,15 @@ export async function addNoteAction(subject: Subject, _: FormState, form: FormDa
   if (!parsed.success) return { fieldErrors: { body: parsed.error.issues[0].message } };
   const r = await tenantQuery(async (tx, s) => {
     if (!(await exists(tx, subject))) return null;
-    return addActivity(tx, s, subject, parsed.data);
+    const note = await addActivity(tx, s, subject, parsed.data);
+    return { ...note, session: s, runId: await queueNote(tx, s, note.id, parsed.data.body) };
   }, CRM_NOTE_TAKERS);
   if (!r) return { error: "This record was removed." };
   revalidatePath(pathFor(subject));
+  // The assistant reads the note for lasting facts after the reply is sent;
+  // the queue row keeps it safe if that never happens.
+  const { session, runId } = r;
+  if (runId) after(() => runNoteExtractions(db, session, { ids: [runId] }).catch(() => {}));
   return { ok: r.mentions.length ? `Saved. ${r.mentions.length} teammate${r.mentions.length > 1 ? "s" : ""} mentioned.` : "Saved." };
 }
 
@@ -43,7 +51,9 @@ export async function deleteNoteAction(id: string) {
   if (!isUuid(id)) return;
   const subject = await tenantQuery(async (tx, s) => {
     const [row] = await tx.select({ type: activities.subjectType, id: activities.subjectId }).from(activities).where(eq(activities.id, id));
-    return row && (await deleteOwnNote(tx, s, id)) ? (row as Subject) : null;
+    if (!row || !(await deleteOwnNote(tx, s, id))) return null;
+    await forgetNote(tx, id);
+    return row as Subject;
   }, CRM_NOTE_TAKERS);
   if (subject) revalidatePath(pathFor(subject));
 }

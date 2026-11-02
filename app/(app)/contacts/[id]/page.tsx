@@ -1,4 +1,6 @@
+import { MemoryList } from "@/components/ai/memory-list";
 import { PropertiesCard } from "@/components/properties/properties-card";
+import { listMemories } from "@/lib/ai/memory";
 import { listProperties } from "@/lib/properties/properties";
 import { UpcomingCard } from "@/components/calendar/upcoming-card";
 import { upcomingFor } from "@/lib/calendar/events";
@@ -68,6 +70,7 @@ export default async function ContactPage({
       files: await filesPanelData(tx, { type: "contact", id }),
       jobList: await jobsForContact(tx, id),
       propertyList: await listProperties(tx, { contactId: id }),
+      memories: await listMemories(tx, { scope: "contact", subjectId: id, limit: 20 }),
       upcoming: await upcomingFor(tx, { type: "contact", id }),
       taskList: await tasksFor(tx, { type: "contact", id }),
       people: (await contactFormOptions(tx)).people,
@@ -87,6 +90,7 @@ export default async function ContactPage({
     files,
     jobList,
     propertyList,
+    memories,
     taskList,
     people,
     upcoming,
@@ -308,6 +312,24 @@ export default async function ContactPage({
               </p>
             </CardContent>
           </Card>
+          {memories.length > 0 && (
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between gap-2">
+                <CardTitle>AI knows</CardTitle>
+                {(session.role === "owner" || session.role === "admin") && (
+                  <Link href="/settings/ai/memory" className="text-sm font-medium text-primary hover:underline">
+                    All memory
+                  </Link>
+                )}
+              </CardHeader>
+              <CardContent className="pt-0">
+                <p className="mb-1 text-xs text-muted-foreground">
+                  Learned from notes. Mark anything wrong so the assistant stops using it.
+                </p>
+                <MemoryList items={memories} readOnly={!canNote} />
+              </CardContent>
+            </Card>
+          )}
           <PropertiesCard
             items={propertyList}
             addHref={canEdit ? `/properties/new?contact=${id}` : undefined}

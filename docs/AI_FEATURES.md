@@ -132,6 +132,8 @@ Each feature lists its trigger, its model-call pattern, and its output.
 - Retrieval: tenant-scoped vector search over `embeddings` (owner_type `ai_memory` and `note`) plus exact SQL for the record, packed into the prompt with source links. Works with a hosted embedding model or a local one through Ollama.
 - Upkeep: a nightly job merges duplicates, supersedes memories that later notes contradict, and lowers confidence on patterns the outcomes stop supporting.
 - Transparency: Settings > AI > Memory lists every memory with its source. Each one can be confirmed, edited, rejected or deleted. A contact's memories show on the record behind an "AI knows" panel.
+- Built in v1: note-to-fact extraction through the `note_extractions` queue, citing notes, support counts, rejected facts never relearned, facts dropped with their only note, record memories plus vector recall in the assistant, Settings > AI > Memory and the "AI knows" card on clients. Not yet: the nightly upkeep job, outcome patterns (Phase 2), and memory cards on jobs and companies.
+- Small local models: extraction allows a long answer because thinking models spend tokens before the JSON, and a cut-off answer still keeps every whole fact it reached.
 - "Self-improving" means it improves through memory, outcomes and feedback, with no model retraining in v1. The Phase 4 fine-tuned model is the step that changes the model itself.
 
 ### 13. Red flags for time-wasters (Phase 2)

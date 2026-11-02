@@ -450,9 +450,9 @@ pgvector store for retrieval over the tenant's own data.
 ```
 id, organization_id,
 owner_type (enum: contact, job, document, activity, note, ai_memory),
-owner_id, chunk text, embedding vector(1536), metadata jsonb, created_at
+owner_id, chunk text, embedding vector, model text, dims int, metadata jsonb, created_at
 ```
-Index: `ivfflat` or `hnsw` on `embedding`. All retrieval is filtered by `organization_id` first, so one tenant's AI never sees another's rows.
+The vector has no fixed size because each install picks its own embedding model (nomic-embed-text is 768 numbers, OpenAI's small model 1536). `model` and `dims` record which one made the row, search compares only rows from the current model, and one row per owner per model (`embeddings_owner_model`). Search is an exact scan for now, which is fast at one company's size; an `hnsw` index per model can come later. All retrieval runs under RLS, so one tenant's AI never sees another's rows.
 
 ### ai_memories
 The assistant's long-term memory (AI_FEATURES, feature 12). Every memory cites where it came from, and people can correct or delete it.
@@ -466,7 +466,15 @@ confidence numeric(3,2), source (enum: note, outcome, conversation, user),
 status (enum: active, rejected, superseded), superseded_by (nullable),
 confirmed_by (profile, nullable), last_used_at, use_count, created_at, updated_at
 ```
-Embedded through `embeddings` with owner_type `ai_memory`. A rejected memory is kept (so it is not re-learned) but never retrieved.
+Embedded through `embeddings` with owner_type `ai_memory`. A rejected memory is kept (so it is not re-learned) but never retrieved. `evidence` holds `{ activityIds: [...] }` in v1; scope is contact, company or job (deal and property notes land on the client).
+
+### note_extractions
+The Postgres-backed queue of notes waiting for the assistant to read them for memory. Written in the same transaction as the note, so a restart never loses one.
+```
+id, organization_id, activity_id (same-org FK to activities, cascade),
+status (enum: pending, running, done, failed), attempts, memory_count, error, created_at, updated_at
+```
+A run marks rows `running` with `for update skip locked`; a `running` row older than ten minutes is picked up again, and a note is tried at most three times.
 
 ### lead_flags
 Why a lead looks like a poor use of time, from behavior only (AI_FEATURES, feature 13).
