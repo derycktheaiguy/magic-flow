@@ -8,7 +8,7 @@ import {
   startConversation,
   type AskSubject,
 } from "@/lib/ai/assistant";
-import { AiError, chatWith, resolveProvider } from "@/lib/ai/gateway";
+import { AiError, chatWith, embedWith, resolveProvider } from "@/lib/ai/gateway";
 import { tenantQuery } from "@/lib/auth/session";
 import { isUuid } from "@/lib/crm/shared";
 
@@ -30,6 +30,16 @@ export async function askAction(input: {
     (!SUBJECTS.includes(input.subject.type) || !isUuid(input.subject.id))
   )
     return { error: "Unknown record." };
+
+  // The question's embedding finds related memories. Optional: without an
+  // embedding model, or if it fails, the assistant still has the record's own.
+  let recall: { model: string; vector: number[] } | null = null;
+  try {
+    const p = await tenantQuery((tx) => resolveProvider(tx, "embedding"));
+    recall = { model: p.model, vector: (await embedWith(p, [text]))[0] };
+  } catch {
+    recall = null;
+  }
 
   let prepared: {
     conversationId: string;
@@ -54,7 +64,7 @@ export async function askAction(input: {
         );
       }
       await addMessage(tx, s, conversationId, { role: "user", content: text });
-      const messages = await promptFor(tx, conversationId);
+      const messages = await promptFor(tx, conversationId, recall);
       if (!messages) throw new AiError("This chat was removed.", "not_found");
       return { conversationId, messages, provider };
     });

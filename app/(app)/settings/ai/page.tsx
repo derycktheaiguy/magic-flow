@@ -1,3 +1,5 @@
+import { Brain } from "lucide-react";
+import Link from "next/link";
 import {
   Card,
   CardContent,
@@ -48,6 +50,22 @@ export default async function AiSettings() {
             </ul>
           )}
         </CardContent>
+      </Card>
+      <Card>
+        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
+          <div className="grid gap-1.5">
+            <CardTitle>Memory</CardTitle>
+            <CardDescription>
+              What the assistant learned from your notes, to review and correct.
+            </CardDescription>
+          </div>
+          <Link
+            href="/settings/ai/memory"
+            className="inline-flex h-10 items-center gap-2 rounded-lg border px-4 text-sm font-medium hover:bg-muted"
+          >
+            <Brain className="size-4" /> Open memory
+          </Link>
+        </CardHeader>
       </Card>
       <Card>
         <CardHeader>

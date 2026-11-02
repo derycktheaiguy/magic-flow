@@ -86,5 +86,5 @@ Status: **Built** (works today), **Planned** (on the roadmap, phase noted), **Ga
 | Leaving Magic Flow some day | CSV export of contacts, companies, deals and jobs; full backup. | Built (CSV), Planned (P1 backup) |
 | Running two businesses (TCF and HHM) | Separate organizations in one install, each walled off by row-level security. | Built (foundation), Planned (org switcher for the owner edition) |
 | Working from home and from other offices | Cloud install reachable anywhere, with a local copy. | Planned (deployment, last) |
-| The AI should remember what we learned about a client | Agent memory from notes and outcomes. | Planned (Phase 1 v1, Phase 2 learning) |
+| The AI should remember what we learned about a client | Saving a note teaches the assistant lasting facts (who decides, budget, deadline, gate code, pets, text only), each citing its note and correctable by the team. Learning from won and lost deals comes next. | Built (from notes), Planned (P2 outcomes) |
 | Spot leads that waste time | Red flags from behavior only, never protected traits. | Planned (Phase 2) |
