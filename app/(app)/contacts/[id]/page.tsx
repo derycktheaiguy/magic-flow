@@ -17,6 +17,11 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { tenantQuery } from "@/lib/auth/session";
 import { dealsForContact, money } from "@/lib/boards/deals";
+import { TasksPanel } from "@/components/projects/tasks-panel";
+import { contactFormOptions } from "@/lib/crm/contacts";
+import { todayISO } from "@/lib/format";
+import { jobNo, jobsForContact } from "@/lib/projects/jobs";
+import { tasksFor } from "@/lib/projects/tasks";
 import { timeline } from "@/lib/crm/activities";
 import { FilesPanel } from "@/components/files/files-panel";
 import {
@@ -53,6 +58,9 @@ export default async function ContactPage({
       entries: await timeline(tx, { type: "contact", id }),
       deals: await dealsForContact(tx, id),
       files: await filesPanelData(tx, { type: "contact", id }),
+      jobList: await jobsForContact(tx, id),
+      taskList: await tasksFor(tx, { type: "contact", id }),
+      people: (await contactFormOptions(tx)).people,
       defs: await tx
         .select()
         .from(customFieldDefs)
@@ -62,7 +70,17 @@ export default async function ContactPage({
     };
   });
   if (!data) notFound();
-  const { contact: c, entries, deals, files, defs, session } = data;
+  const {
+    contact: c,
+    entries,
+    deals,
+    files,
+    jobList,
+    taskList,
+    people,
+    defs,
+    session,
+  } = data;
   const canNote = (CRM_NOTE_TAKERS as readonly string[]).includes(session.role);
   const name = contactName(c);
   const address = formatAddress(c.address);
@@ -266,8 +284,62 @@ export default async function ContactPage({
               )}
             </CardContent>
           </Card>
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between gap-2">
+              <CardTitle>Jobs</CardTitle>
+              {canEdit && (
+                <Link
+                  href={`/jobs/new?contact=${id}`}
+                  className={buttonVariants({ variant: "outline", size: "sm" })}
+                >
+                  <Plus /> New job
+                </Link>
+              )}
+            </CardHeader>
+            <CardContent>
+              {jobList.length === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  No jobs yet. Win a deal and press Create job, or start one
+                  here.
+                </p>
+              ) : (
+                <ul className="grid gap-2">
+                  {jobList.map((jb) => (
+                    <li key={jb.id}>
+                      <Link
+                        href={`/jobs/${jb.id}`}
+                        className="flex items-center gap-3 rounded-lg border p-3 hover:bg-accent"
+                      >
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate font-medium">
+                            <span className="text-muted-foreground">
+                              {jobNo(jb.jobNumber)}
+                            </span>{" "}
+                            {jb.name}
+                          </span>
+                          <span className="text-sm text-muted-foreground">
+                            {jb.stageName}
+                          </span>
+                        </span>
+                        <span className="font-semibold tabular-nums">
+                          {money(jb.contractValue)}
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </CardContent>
+          </Card>
         </div>
         <div className="grid h-fit min-w-0 gap-5">
+          <TasksPanel
+            subject={{ type: "contact", id }}
+            tasks={taskList}
+            people={people}
+            today={todayISO()}
+            canWrite={canNote}
+          />
           <FilesPanel
             subject={{ type: "contact", id }}
             files={files}

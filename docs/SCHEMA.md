@@ -138,31 +138,32 @@ score numeric(5,2), model_used, rationale text, created_at
 A construction project. This is the Procore-facing side and grows over time.
 ```
 id, organization_id, contact_id, company_id (nullable),
-name, job_number (unique per org),
+opportunity_id (nullable, the won deal; one job per deal), description,
+name, job_number (unique per org, shown as J-1001),
 pipeline_id, stage_id (production board position), billing_stage_id (nullable),
 status (enum: planning, scheduled, in_progress, on_hold, complete, cancelled),
 type (enum: remodel, new_build, deck, roof, insurance_roof, light_commercial, other),
 custom_fields jsonb, import_batch_id,
 site_address jsonb, contract_value numeric(14,2), budget numeric(14,2),
-start_date, target_end_date, actual_end_date,
+start_date, target_end_date, actual_end_date, stage_entered_at,
 owner_id (profile), created_at, updated_at, deleted_at
 ```
 
 ### job_phases
 ```
 id, organization_id, job_id, name, position int,
-status, start_date, end_date, budget numeric(14,2)
+status (enum: not_started, in_progress, done), start_date, end_date, budget numeric(14,2)
 ```
 
 ### tasks
 ```
 id, organization_id,
 subject_type (enum: job, opportunity, contact), subject_id,
-phase_id (nullable), title, description,
+phase_id (nullable; deleting a phase clears it, the task stays), title, description, created_by,
 assignee_id (profile), status (enum: todo, in_progress, blocked, done),
 priority (enum: low, normal, high, urgent),
-due_date, completed_at, custom_fields jsonb, import_batch_id,
-created_at, updated_at
+due_date, completed_at (set exactly when status is done), custom_fields jsonb, import_batch_id,
+created_at, updated_at, deleted_at
 ```
 
 ### change_orders

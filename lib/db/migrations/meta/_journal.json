@@ -57,6 +57,13 @@
       "when": 1793605577383,
       "tag": "0007_document_vault",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1793606554457,
+      "tag": "0008_projects",
+      "breakpoints": true
     }
   ]
 }

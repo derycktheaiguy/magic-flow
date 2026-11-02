@@ -4,6 +4,7 @@ import { Clock, GripVertical } from "lucide-react";
 import Link from "next/link";
 import { useOptimistic, useRef, useState, useTransition } from "react";
 import { moveDealAction } from "@/app/(app)/deals/actions";
+import { moveJobAction } from "@/app/(app)/jobs/actions";
 import { Button } from "@/components/ui/button";
 import { NativeSelect, Textarea } from "@/components/ui/native";
 import { cn } from "@/lib/utils";
@@ -13,8 +14,9 @@ export type BoardCard = {
   id: string;
   stageId: string;
   title: string;
+  href: string;
   value: string | null;
-  contactName: string;
+  subtitle: string;
   ownerName: string | null;
   days: number;
 };
@@ -31,7 +33,7 @@ const initials = (n: string) =>
 // The board. Cards drag between columns on a mouse; on phones and keyboards the
 // stage picker on each card does the same move. Moves show at once and snap
 // back if the server refuses.
-export function BoardView({ stages, cards, canEdit }: { stages: BoardStage[]; cards: BoardCard[]; canEdit: boolean }) {
+export function BoardView({ kind, stages, cards, canEdit }: { kind: "sales" | "production"; stages: BoardStage[]; cards: BoardCard[]; canEdit: boolean }) {
   const [optimistic, applyMove] = useOptimistic(cards, (state, m: { id: string; stageId: string }) =>
     state.map((c) => (c.id === m.id ? { ...c, stageId: m.stageId, days: 0 } : c)),
   );
@@ -48,7 +50,7 @@ export function BoardView({ stages, cards, canEdit }: { stages: BoardStage[]; ca
     setError(null);
     start(async () => {
       applyMove({ id, stageId });
-      const r = await moveDealAction(id, stageId, lostReason);
+      const r = kind === "production" ? await moveJobAction(id, stageId) : await moveDealAction(id, stageId, lostReason);
       if (!r.ok) setError(r.error);
     });
   };
@@ -71,7 +73,7 @@ export function BoardView({ stages, cards, canEdit }: { stages: BoardStage[]; ca
           return (
             <section
               key={stage.id}
-              aria-label={`${stage.name}, ${col.length} ${col.length === 1 ? "deal" : "deals"}`}
+              aria-label={`${stage.name}, ${col.length} ${kind === "production" ? (col.length === 1 ? "job" : "jobs") : col.length === 1 ? "deal" : "deals"}`}
               onDragOver={(e) => {
                 if (!canEdit || !dragging.current) return;
                 e.preventDefault();
@@ -118,10 +120,10 @@ export function BoardView({ stages, cards, canEdit }: { stages: BoardStage[]; ca
                   >
                     <div className="flex items-start gap-2">
                       <div className="min-w-0 flex-1">
-                        <Link href={`/deals/${c.id}`} className="font-medium leading-snug hover:underline">
+                        <Link href={c.href} className="font-medium leading-snug hover:underline">
                           {c.title}
                         </Link>
-                        <p className="truncate text-sm text-muted-foreground">{c.contactName}</p>
+                        <p className="truncate text-sm text-muted-foreground">{c.subtitle}</p>
                       </div>
                       {canEdit && <GripVertical className="mt-0.5 hidden size-4 shrink-0 text-muted-foreground/60 md:block" aria-hidden />}
                     </div>
@@ -167,7 +169,7 @@ export function BoardView({ stages, cards, canEdit }: { stages: BoardStage[]; ca
                     )}
                   </li>
                 ))}
-                {col.length === 0 && <li className="px-2 py-6 text-center text-sm text-muted-foreground">{canEdit ? "Drop a deal here" : "No deals"}</li>}
+                {col.length === 0 && <li className="px-2 py-6 text-center text-sm text-muted-foreground">{canEdit ? `Drop a ${kind === "production" ? "job" : "deal"} here` : `No ${kind === "production" ? "jobs" : "deals"}`}</li>}
               </ol>
             </section>
           );

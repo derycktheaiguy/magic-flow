@@ -7,6 +7,13 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { tenantQuery } from "@/lib/auth/session";
 import { daysSince, getDeal, money } from "@/lib/boards/deals";
 import { FilesPanel } from "@/components/files/files-panel";
+import { CreateJobButton } from "@/components/projects/create-job-button";
+import { TasksPanel } from "@/components/projects/tasks-panel";
+import { profiles } from "@/lib/db/schema";
+import { todayISO } from "@/lib/format";
+import { JOB_LABELS, JOB_TYPES, jobForDeal, jobNo } from "@/lib/projects/jobs";
+import { tasksFor } from "@/lib/projects/tasks";
+import { asc, eq } from "drizzle-orm";
 import { timeline } from "@/lib/crm/activities";
 import {
   ACCEPT,
@@ -41,11 +48,18 @@ export default async function DealPage({
           from: deal.contactName,
         },
       ]),
+      job: await jobForDeal(tx, id),
+      taskList: await tasksFor(tx, { type: "opportunity", id }),
+      people: await tx
+        .select({ id: profiles.id, fullName: profiles.fullName })
+        .from(profiles)
+        .where(eq(profiles.isActive, true))
+        .orderBy(asc(profiles.fullName)),
       session: s,
     };
   });
   if (!data) notFound();
-  const { deal: d, entries, files, session } = data;
+  const { deal: d, entries, files, job, taskList, people, session } = data;
   const canEdit = (CRM_EDITORS as readonly string[]).includes(session.role);
   const prob = Number(d.probability ?? 0);
 
@@ -86,6 +100,22 @@ export default async function DealPage({
             </span>
           </div>
         </div>
+        {job ? (
+          <Link
+            href={`/jobs/${job.id}`}
+            className={buttonVariants({ size: "lg" })}
+          >
+            Open job {jobNo(job.jobNumber)}
+          </Link>
+        ) : (
+          canEdit &&
+          d.status === "won" && (
+            <CreateJobButton
+              dealId={id}
+              types={JOB_TYPES.map((t) => ({ value: t, label: JOB_LABELS[t] }))}
+            />
+          )
+        )}
         {canEdit && (
           <Link
             href={`/deals/${id}/edit`}
@@ -138,6 +168,15 @@ export default async function DealPage({
           </CardContent>
         </Card>
         <div className="grid h-fit min-w-0 gap-5">
+          <TasksPanel
+            subject={{ type: "opportunity", id }}
+            tasks={taskList}
+            people={people}
+            today={todayISO()}
+            canWrite={(CRM_NOTE_TAKERS as readonly string[]).includes(
+              session.role,
+            )}
+          />
           <FilesPanel
             subject={{ type: "opportunity", id }}
             files={files}

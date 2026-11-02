@@ -3,6 +3,7 @@
 import {
   Building2,
   CalendarDays,
+  ListChecks,
   FolderKanban,
   HardHat,
   LayoutDashboard,
@@ -15,13 +16,15 @@ import { cn } from "@/lib/utils";
 import { UserMenu, type ShellUser } from "./user-menu";
 
 // `phase` items show in the nav so the product shape is visible, but stay
-// disabled until their screens ship.
+// disabled until their screens ship. `phone: false` items stay off the phone
+// tab bar to keep it to six; they are one tap away elsewhere.
 const NAV = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
   { href: "/contacts", label: "Contacts", icon: Users },
-  { href: "/companies", label: "Companies", icon: Building2 },
+  { href: "/companies", label: "Companies", icon: Building2, phone: false },
   { href: "/boards", label: "Boards", icon: FolderKanban },
-  { href: "/jobs", label: "Jobs", icon: HardHat, phase: 1 },
+  { href: "/jobs", label: "Jobs", icon: HardHat },
+  { href: "/tasks", label: "Tasks", icon: ListChecks },
   { href: "/calendar", label: "Calendar", icon: CalendarDays, phase: 1 },
   { href: "/settings", label: "Settings", icon: Settings },
 ] as const;
@@ -145,7 +148,7 @@ export function AppShell({
         aria-label="Main"
         className="fixed inset-x-0 bottom-0 z-20 grid auto-cols-fr grid-flow-col border-t bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
       >
-        {NAV.filter((n) => !("phase" in n)).map((item) => {
+        {NAV.filter((n) => !("phase" in n) && !("phone" in n)).map((item) => {
           const Icon = item.icon;
           return (
             <Link

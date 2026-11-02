@@ -514,3 +514,119 @@ export const documents = pgTable(
     pgPolicy("documents_tenant_isolation", { to: appRole, using: currentOrg, withCheck: currentOrg }),
   ],
 );
+
+// ---------------------------------------------------------------------------
+// Projects: jobs move across production boards, split into phases, and carry
+// tasks. Tasks also hang off deals and contacts for sales follow-ups.
+
+export const jobStatusEnum = pgEnum("job_status", ["planning", "scheduled", "in_progress", "on_hold", "complete", "cancelled"]);
+export const phaseStatusEnum = pgEnum("phase_status", ["not_started", "in_progress", "done"]);
+export const taskStatusEnum = pgEnum("task_status", ["todo", "in_progress", "blocked", "done"]);
+export const taskPriorityEnum = pgEnum("task_priority", ["low", "normal", "high", "urgent"]);
+
+export const jobs = pgTable(
+  "jobs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id),
+    contactId: uuid("contact_id").notNull(),
+    companyId: uuid("company_id"),
+    opportunityId: uuid("opportunity_id"),
+    name: text("name").notNull(),
+    jobNumber: integer("job_number").notNull(),
+    pipelineId: uuid("pipeline_id").notNull(),
+    stageId: uuid("stage_id").notNull(),
+    billingStageId: uuid("billing_stage_id"),
+    status: jobStatusEnum("status").notNull().default("planning"),
+    type: jobTypeEnum("type").notNull().default("other"),
+    siteAddress: jsonb("site_address").$type<Address>().notNull().default({}),
+    contractValue: numeric("contract_value", { precision: 14, scale: 2 }),
+    budget: numeric("budget", { precision: 14, scale: 2 }),
+    startDate: date("start_date"),
+    targetEndDate: date("target_end_date"),
+    actualEndDate: date("actual_end_date"),
+    description: text("description"),
+    ownerId: uuid("owner_id"),
+    stageEnteredAt: timestamp("stage_entered_at", { withTimezone: true }).notNull().defaultNow(),
+    customFields: jsonb("custom_fields").notNull().default({}),
+    importBatchId: uuid("import_batch_id"),
+    ...timestamps,
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+  },
+  (t) => [
+    unique("jobs_org_id").on(t.organizationId, t.id),
+    unique("jobs_org_number").on(t.organizationId, t.jobNumber),
+    // One job per won deal.
+    uniqueIndex("jobs_one_per_deal").on(t.opportunityId).where(sql`${t.opportunityId} is not null and ${t.deletedAt} is null`),
+    index("jobs_board").on(t.pipelineId, t.stageId),
+    index("jobs_contact").on(t.contactId),
+    foreignKey({ name: "jobs_stage_same_pipeline", columns: [t.organizationId, t.pipelineId, t.stageId], foreignColumns: [pipelineStages.organizationId, pipelineStages.pipelineId, pipelineStages.id] }),
+    foreignKey({ name: "jobs_contact_same_org", columns: [t.organizationId, t.contactId], foreignColumns: [contacts.organizationId, contacts.id] }),
+    foreignKey({ name: "jobs_company_same_org", columns: [t.organizationId, t.companyId], foreignColumns: [companies.organizationId, companies.id] }),
+    foreignKey({ name: "jobs_deal_same_org", columns: [t.organizationId, t.opportunityId], foreignColumns: [opportunities.organizationId, opportunities.id] }),
+    foreignKey({ name: "jobs_owner_same_org", columns: [t.organizationId, t.ownerId], foreignColumns: [profiles.organizationId, profiles.id] }),
+    check("jobs_money_positive", sql`(${t.contractValue} is null or ${t.contractValue} >= 0) and (${t.budget} is null or ${t.budget} >= 0)`),
+    pgPolicy("jobs_tenant_isolation", { to: appRole, using: currentOrg, withCheck: currentOrg }),
+  ],
+);
+
+export const jobPhases = pgTable(
+  "job_phases",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id),
+    jobId: uuid("job_id").notNull(),
+    name: text("name").notNull(),
+    position: integer("position").notNull(),
+    status: phaseStatusEnum("status").notNull().default("not_started"),
+    startDate: date("start_date"),
+    endDate: date("end_date"),
+    budget: numeric("budget", { precision: 14, scale: 2 }),
+    ...timestamps,
+  },
+  (t) => [
+    index("job_phases_job").on(t.jobId, t.position),
+    unique("job_phases_org_id").on(t.organizationId, t.id),
+    foreignKey({ name: "job_phases_job_same_org", columns: [t.organizationId, t.jobId], foreignColumns: [jobs.organizationId, jobs.id] }).onDelete("cascade"),
+    pgPolicy("job_phases_tenant_isolation", { to: appRole, using: currentOrg, withCheck: currentOrg }),
+  ],
+);
+
+export const tasks = pgTable(
+  "tasks",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id),
+    subjectType: activitySubjectEnum("subject_type").notNull(),
+    subjectId: uuid("subject_id").notNull(),
+    phaseId: uuid("phase_id"),
+    title: text("title").notNull(),
+    description: text("description"),
+    assigneeId: uuid("assignee_id"),
+    createdBy: uuid("created_by"),
+    status: taskStatusEnum("status").notNull().default("todo"),
+    priority: taskPriorityEnum("priority").notNull().default("normal"),
+    dueDate: date("due_date"),
+    completedAt: timestamp("completed_at", { withTimezone: true }),
+    customFields: jsonb("custom_fields").notNull().default({}),
+    importBatchId: uuid("import_batch_id"),
+    ...timestamps,
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+  },
+  (t) => [
+    index("tasks_subject").on(t.subjectType, t.subjectId),
+    index("tasks_assignee_open").on(t.assigneeId, t.dueDate).where(sql`${t.status} <> 'done' and ${t.deletedAt} is null`),
+    // The migration narrows this to ON DELETE SET NULL (phase_id) so the organization stays.
+    foreignKey({ name: "tasks_phase_same_org", columns: [t.organizationId, t.phaseId], foreignColumns: [jobPhases.organizationId, jobPhases.id] }).onDelete("set null"),
+    foreignKey({ name: "tasks_assignee_same_org", columns: [t.organizationId, t.assigneeId], foreignColumns: [profiles.organizationId, profiles.id] }),
+    foreignKey({ name: "tasks_creator_same_org", columns: [t.organizationId, t.createdBy], foreignColumns: [profiles.organizationId, profiles.id] }),
+    check("tasks_done_has_time", sql`(${t.status} = 'done') = (${t.completedAt} is not null)`),
+    pgPolicy("tasks_tenant_isolation", { to: appRole, using: currentOrg, withCheck: currentOrg }),
+  ],
+);

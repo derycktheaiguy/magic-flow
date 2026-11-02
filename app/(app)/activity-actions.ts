@@ -9,6 +9,7 @@ import { addActivity, deleteOwnNote, NOTE_TYPES, setPinned } from "@/lib/crm/act
 import { getCompany } from "@/lib/crm/companies";
 import { getDeal } from "@/lib/boards/deals";
 import { getContact } from "@/lib/crm/contacts";
+import { getJob } from "@/lib/projects/jobs";
 import { CRM_NOTE_TAKERS, isUuid } from "@/lib/crm/shared";
 import type { Subject } from "@/lib/crm/tags";
 import { activities } from "@/lib/db/schema";
@@ -18,11 +19,11 @@ const noteSchema = z.object({
   body: z.string().trim().min(1, "Write something first.").max(10000),
 });
 
-const PATHS: Partial<Record<Subject["type"], string>> = { contact: "contacts", company: "companies", opportunity: "deals" };
+const PATHS: Partial<Record<Subject["type"], string>> = { contact: "contacts", company: "companies", opportunity: "deals", job: "jobs" };
 const pathFor = (s: Subject) => `/${PATHS[s.type] ?? "contacts"}/${s.id}`;
 
 const exists = (tx: Parameters<Parameters<typeof tenantQuery>[0]>[0], s: Subject) =>
-  s.type === "contact" ? getContact(tx, s.id) : s.type === "company" ? getCompany(tx, s.id) : s.type === "opportunity" ? getDeal(tx, s.id) : null;
+  s.type === "contact" ? getContact(tx, s.id) : s.type === "company" ? getCompany(tx, s.id) : s.type === "opportunity" ? getDeal(tx, s.id) : s.type === "job" ? getJob(tx, s.id) : null;
 
 export async function addNoteAction(subject: Subject, _: FormState, form: FormData): Promise<FormState> {
   if (!(subject.type in PATHS) || !isUuid(subject.id)) return { error: "Notes are not available here yet." };

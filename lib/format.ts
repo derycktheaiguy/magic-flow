@@ -19,3 +19,11 @@ export const dateTime = (date: Date | string) =>
   new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short" }).format(new Date(date));
 
 export const telHref = (phone: string) => `tel:${phone.replace(/[^\d+]/g, "")}`;
+
+// Today's date (YYYY-MM-DD) where the business is, not where the server is.
+// APP_TIMEZONE becomes a Company setting with onboarding.
+export const todayISO = (timeZone = process.env.APP_TIMEZONE || "America/Chicago", now = new Date()) =>
+  new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+
+export const shortDate = (d: string | null | undefined) =>
+  d ? new Date(`${d}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "";

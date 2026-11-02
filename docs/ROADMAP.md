@@ -30,8 +30,8 @@ Goal: a contractor can move their whole book of business in and run it day to da
 
 Order for the rest of Phase 1: the usable core first (boards, jobs and tasks, calendar, documents, import), then the AI layer, then the Salesforce-grade controls. The owner runs TCF on it as soon as the usable core lands.
 - [x] Sales boards: `pipelines`, `pipeline_stages`, `opportunities`. Default sales board, drag between stages (stage picker on phones), days in stage, lost reasons, open value and weighted forecast, deals on the contact record, won deals turn the lead into a customer.
-- [ ] Production and billing boards and job workflows per job type: land with Projects, since those boards hold jobs. Stage editing in Settings > Boards lands with them.
-- [ ] Projects: `jobs`, `job_phases`, `tasks`. Job detail with phases, tasks, timeline.
+- [x] Projects: `jobs`, `job_phases`, `tasks`. Jobs list (search, status filters, days in stage, list/board toggle), production board with drag and drop, job page with phases and progress, tasks, files and notes. Won deals turn into jobs in one click with the client, value and address; phases start from a template for the job type. Tasks on clients, deals and jobs, and a My Tasks page grouped overdue, today, next 7 days and later.
+- [ ] Board settings: rename, add and reorder stages, a billing board, and one production workflow per job type (Settings > Boards).
 - [ ] Native calendar: `calendar_events`, `event_attendees`. Month, week, and crew views; link events to contacts and jobs.
 - [x] Document vault: `documents` plus `lib/storage` (S3 adapter and provider registry). Files and photos on contacts, companies and deals (the deal page also shows the client's files), camera capture, drag and drop, photo viewer, PDFs in the browser, `doc_type`, trash. Downloads stream through an organization check instead of public links. Local storage is SeaweedFS in Docker (MinIO stopped publishing free images in October 2025).
 - [ ] Vault follow-ups: files on jobs (with Projects), version history, trash purge job, thumbnails for large photos, HEIC preview.

@@ -1,0 +1,91 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import type { FormState } from "@/components/app/form-bits";
+import { tenantQuery } from "@/lib/auth/session";
+import { CRM_EDITORS, CRM_NOTE_TAKERS, formAddress, isUuid } from "@/lib/crm/shared";
+import { formValues, zodFieldErrors } from "@/lib/forms";
+import { addPhase, createJob, createJobFromDeal, JOB_TYPES, jobInput, moveJob, removePhase, setPhaseStatus, trashJob, updateJob } from "@/lib/projects/jobs";
+
+// Who runs jobs: the sales roles plus managers. Field crews update phases and tasks.
+const JOB_EDITORS = CRM_EDITORS;
+
+const parse = (form: FormData) => jobInput.safeParse({ ...Object.fromEntries(form), siteAddress: formAddress(form) });
+
+const refErrors = (e: unknown, form: FormData): FormState => {
+  if ((e as { cause?: { code?: string } }).cause?.code === "23503") return { error: "That client or owner no longer exists. Pick again.", values: formValues(form) };
+  throw e;
+};
+
+export async function createJobAction(_: FormState, form: FormData): Promise<FormState> {
+  const parsed = parse(form);
+  if (!parsed.success) return { fieldErrors: zodFieldErrors(parsed.error), values: formValues(form) };
+  let id: string | null;
+  try {
+    id = await tenantQuery((tx, s) => createJob(tx, s, parsed.data), JOB_EDITORS);
+  } catch (e) {
+    return refErrors(e, form);
+  }
+  if (!id) return { error: "That client was removed. Pick another.", values: formValues(form) };
+  revalidatePath("/jobs");
+  redirect(`/jobs/${id}`);
+}
+
+export async function updateJobAction(id: string, _: FormState, form: FormData): Promise<FormState> {
+  const parsed = parse(form);
+  if (!parsed.success) return { fieldErrors: zodFieldErrors(parsed.error), values: formValues(form) };
+  try {
+    if (!(await tenantQuery((tx, s) => updateJob(tx, s, id, parsed.data), JOB_EDITORS))) return { error: "This job was removed." };
+  } catch (e) {
+    return refErrors(e, form);
+  }
+  revalidatePath("/jobs");
+  revalidatePath("/boards", "layout");
+  redirect(`/jobs/${id}`);
+}
+
+export async function createJobFromDealAction(dealId: string, type: string) {
+  if (!isUuid(dealId)) return;
+  const t = (JOB_TYPES as readonly string[]).includes(type) ? (type as (typeof JOB_TYPES)[number]) : "other";
+  const id = await tenantQuery((tx, s) => createJobFromDeal(tx, s, dealId, t), JOB_EDITORS);
+  if (!id) return;
+  revalidatePath(`/deals/${dealId}`);
+  revalidatePath("/jobs");
+  redirect(`/jobs/${id}`);
+}
+
+export async function moveJobAction(id: string, stageId: string) {
+  if (!isUuid(id) || !isUuid(stageId)) return { ok: false as const, error: "Something went wrong. Refresh and try again." };
+  const r = await tenantQuery((tx, s) => moveJob(tx, s, id, stageId), JOB_EDITORS);
+  revalidatePath("/boards", "layout");
+  revalidatePath(`/jobs/${id}`);
+  return r;
+}
+
+export async function trashJobAction(id: string) {
+  await tenantQuery((tx, s) => trashJob(tx, s, id), JOB_EDITORS);
+  revalidatePath("/jobs");
+  redirect("/jobs");
+}
+
+export async function addPhaseAction(jobId: string, _: FormState, form: FormData): Promise<FormState> {
+  const name = String(form.get("name") ?? "").trim().slice(0, 120);
+  if (!name) return { fieldErrors: { name: "Name the phase." } };
+  if (!isUuid(jobId)) return { error: "Unknown job." };
+  await tenantQuery((tx, s) => addPhase(tx, s, jobId, name), CRM_NOTE_TAKERS);
+  revalidatePath(`/jobs/${jobId}`);
+  return { ok: "Added." };
+}
+
+export async function setPhaseStatusAction(id: string, status: string) {
+  if (!isUuid(id) || !["not_started", "in_progress", "done"].includes(status)) return;
+  const jobId = await tenantQuery((tx, s) => setPhaseStatus(tx, s, id, status as "not_started"), CRM_NOTE_TAKERS);
+  if (jobId) revalidatePath(`/jobs/${jobId}`);
+}
+
+export async function removePhaseAction(id: string) {
+  if (!isUuid(id)) return;
+  const jobId = await tenantQuery((tx) => removePhase(tx, id), JOB_EDITORS);
+  if (jobId) revalidatePath(`/jobs/${jobId}`);
+}

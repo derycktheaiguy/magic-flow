@@ -17,25 +17,36 @@ export const DEFAULT_SALES_STAGES = [
   { name: "Lost", probabilityDefault: "0", isLost: true },
 ];
 
-// Creates the default sales board the first time anyone opens Boards.
-export async function ensureSalesBoard(tx: Tx, ctx: TenantContext) {
+// Stages a production board starts with. Jobs move left to right.
+export const DEFAULT_PRODUCTION_STAGES = [
+  { name: "Ready to schedule", probabilityDefault: "0" },
+  { name: "Permits and materials", probabilityDefault: "0" },
+  { name: "Scheduled", probabilityDefault: "0" },
+  { name: "In progress", probabilityDefault: "0" },
+  { name: "Punch list", probabilityDefault: "0" },
+  { name: "Complete", probabilityDefault: "0", isWon: true },
+];
+
+// Creates the default board of a kind the first time anyone needs it.
+export async function ensureBoard(tx: Tx, ctx: TenantContext, kind: "sales" | "production") {
   const [existing] = await tx
     .select({ id: pipelines.id })
     .from(pipelines)
-    .where(and(eq(pipelines.kind, "sales"), isNull(pipelines.archivedAt)))
+    .where(and(eq(pipelines.kind, kind), isNull(pipelines.archivedAt)))
     .orderBy(desc(pipelines.isDefault), asc(pipelines.position))
     .limit(1);
   if (existing) return existing.id;
   const [p] = await tx
     .insert(pipelines)
-    .values({ organizationId: ctx.organizationId, name: "Sales", kind: "sales", isDefault: true })
+    .values({ organizationId: ctx.organizationId, name: kind === "sales" ? "Sales" : "Production", kind, isDefault: true, position: kind === "sales" ? 0 : 1 })
     .returning({ id: pipelines.id });
-  await tx
-    .insert(pipelineStages)
-    .values(DEFAULT_SALES_STAGES.map((s, i) => ({ ...s, organizationId: ctx.organizationId, pipelineId: p.id, position: i })));
-  await audit(tx, ctx, "pipeline.create", { type: "pipeline", id: p.id }, { default: true });
+  const stages = kind === "sales" ? DEFAULT_SALES_STAGES : DEFAULT_PRODUCTION_STAGES;
+  await tx.insert(pipelineStages).values(stages.map((s, i) => ({ ...s, organizationId: ctx.organizationId, pipelineId: p.id, position: i })));
+  await audit(tx, ctx, "pipeline.create", { type: "pipeline", id: p.id }, { default: true, kind });
   return p.id;
 }
+
+export const ensureSalesBoard = (tx: Tx, ctx: TenantContext) => ensureBoard(tx, ctx, "sales");
 
 export const listBoards = (tx: Tx) =>
   tx
