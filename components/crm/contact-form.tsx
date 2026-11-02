@@ -38,6 +38,25 @@ export function ContactForm({
   return (
     <form key={version} action={formAction} className="grid gap-6">
       <FormMessage state={state} />
+      {state?.duplicates && (
+        <div role="alert" className="grid gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm">
+          <p className="font-semibold">This client may already be here. Add the work to their profile instead of a second entry:</p>
+          <ul className="grid gap-1">
+            {state.duplicates.map((d) => (
+              <li key={d.id}>
+                <Link href={`/contacts/${d.id}`} className="font-medium text-primary hover:underline">
+                  Open {d.name}
+                </Link>{" "}
+                <span className="text-muted-foreground">({d.reason})</span>
+              </li>
+            ))}
+          </ul>
+          <label className="flex items-center gap-2">
+            <input type="checkbox" name="confirmDuplicate" value="on" className="size-4 accent-[var(--primary)]" />
+            It&apos;s a different person. Add them anyway.
+          </label>
+        </div>
+      )}
       <Card>
         <CardHeader>
           <CardTitle>Person</CardTitle>

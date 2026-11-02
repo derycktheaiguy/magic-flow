@@ -5,6 +5,7 @@ import { upcomingFor } from "@/lib/calendar/events";
 import { asc, eq } from "drizzle-orm";
 import {
   Building2,
+  HardHat,
   Mail,
   MapPin,
   Pencil,
@@ -125,7 +126,7 @@ export default async function ContactPage({
           </div>
         </div>
         {c.phone && (
-          <a href={telHref(c.phone)} className={buttonVariants({ size: "lg" })}>
+          <a href={telHref(c.phone)} className={buttonVariants({ variant: "outline", size: "lg" })}>
             <Phone /> Call
           </a>
         )}
@@ -136,6 +137,16 @@ export default async function ContactPage({
           >
             <Mail /> Email
           </a>
+        )}
+        {canEdit && (
+          <Link href={`/jobs/new?contact=${id}`} className={buttonVariants({ size: "lg" })}>
+            <HardHat /> Add job
+          </Link>
+        )}
+        {canEdit && (
+          <Link href={`/deals/new?contact=${id}`} className={buttonVariants({ variant: "outline", size: "lg" })}>
+            <Plus /> Add deal
+          </Link>
         )}
         {canEdit && (
           <Link

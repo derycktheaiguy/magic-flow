@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, ilike, isNull, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { audit } from "@/lib/audit";
-import { contactPicker, ensureBoard, getDeal, stagesOf } from "@/lib/boards/deals";
+import { contactPicker, ensureBoard, getDeal, markContactWon, stagesOf } from "@/lib/boards/deals";
 import { addActivity } from "@/lib/crm/activities";
 import { addressSchema, contactName, likePattern } from "@/lib/crm/shared";
 import { contacts, jobPhases, jobs, pipelineStages, pipelines, profiles } from "@/lib/db/schema";
@@ -156,6 +156,8 @@ export async function createJob(tx: Tx, ctx: TenantContext, input: JobInput, opt
     await tx.insert(jobPhases).values(names.map((name, position) => ({ organizationId: ctx.organizationId, jobId: row.id, name, position })));
   }
   await addActivity(tx, ctx, { type: "contact", id: input.contactId }, { type: "system", body: `New job ${jobNo(row.jobNumber)}: ${input.name}`, metadata: { jobId: row.id } });
+  // Work booked means they bought.
+  if (input.status !== "cancelled") await markContactWon(tx, ctx, input.contactId);
   await audit(tx, ctx, "job.create", { type: "job", id: row.id });
   return row.id;
 }
@@ -377,10 +379,10 @@ export async function removePhase(tx: Tx, id: string) {
   return rows[0]?.jobId ?? null;
 }
 
-export async function jobFormOptions(tx: Tx) {
+export async function jobFormOptions(tx: Tx, contactId?: string) {
   const [contactList, people] = await Promise.all([
     contactPicker(tx),
     tx.select({ id: profiles.id, fullName: profiles.fullName }).from(profiles).where(eq(profiles.isActive, true)).orderBy(asc(profiles.fullName)),
   ]);
-  return { contacts: contactList, people, properties: await propertyOptions(tx), types: JOB_TYPES, statuses: JOB_STATUSES, labels: JOB_LABELS };
+  return { contacts: contactList, people, properties: await propertyOptions(tx, contactId), types: JOB_TYPES, statuses: JOB_STATUSES, labels: JOB_LABELS };
 }

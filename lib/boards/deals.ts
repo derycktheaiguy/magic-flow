@@ -155,8 +155,8 @@ async function stageRow(tx: Tx, pipelineId: string, stageId: string) {
 
 const statusOf = (s: { isWon: boolean; isLost: boolean }) => (s.isWon ? "won" : s.isLost ? "lost" : "open") as "won" | "lost" | "open";
 
-// A won deal turns its lead into a customer, so the contact list stays true.
-async function markContactWon(tx: Tx, ctx: TenantContext, contactId: string) {
+// A won deal (or a new job) turns a lead into a customer, so the contact list stays true.
+export async function markContactWon(tx: Tx, ctx: TenantContext, contactId: string) {
   const [c] = await tx.select({ stage: contacts.lifecycleStage, type: contacts.type }).from(contacts).where(eq(contacts.id, contactId));
   if (!c || c.stage === "won") return;
   await tx

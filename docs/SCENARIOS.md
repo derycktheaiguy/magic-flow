@@ -13,7 +13,9 @@ Status: **Built** (works today), **Planned** (on the roadmap, phase noted), **Ga
 | Spouse, tenant, property manager or adjuster also needs calls | Up to six other contact people per client, searchable by name and phone. | Built |
 | A property manager runs houses owned by other people | The manager is the client on those properties today. A separate owner and billing contact per property is needed. | Gap (Phase 2) |
 | A client sells the house; the new owner calls about our old roof | The property keeps its job history. Moving a property to a new owner while keeping the history is needed for warranty calls. | Gap (Phase 2) |
-| The same person got entered twice | Duplicate matching on phone, email and name and street, with a merge that keeps all history. Import already catches duplicates. | Planned (Phase 1) |
+| A repeat client wants work at another of their properties | Open their profile, press Add job, pick one of their properties or type a new address (saved as another of their properties). Everything stays under one name. | Built |
+| Someone starts adding a client who is already here | New contact warns on the same email, phone, or first and last name, links to the existing client, and only adds a second entry when the user confirms it is a different person. Import catches duplicates too. | Built |
+| Two entries for one person already exist | Merge that keeps all history. | Planned (Phase 1) |
 | A client referred their neighbor | Source can be "referral", but not which client referred them or a reward to track. | Gap (Phase 2) |
 | A client prefers Spanish, texts over calls, or only after 5pm | Not captured yet: preferred language, channel and best time to reach. | Gap (Phase 1) |
 | A client never paid, or was a nightmare | Standing "do not serve" with a private reason, a red warning on the record, and kept off every marketing list. | Built |

@@ -148,3 +148,35 @@ export async function contactFormOptions(tx: Tx) {
   ]);
   return { companies: companyList, people, tagSuggestions: tagNames.map((t) => t.name), defs };
 }
+
+// People already here who look like the one being added: same email, same
+// phone (last 10 digits), or same first and last name.
+export async function findDuplicates(tx: Tx, input: { firstName: string; lastName: string | null; email: string | null; phone: string | null }) {
+  const digits = (input.phone ?? "").replace(/\D/g, "").slice(-10);
+  const rows = await tx
+    .select({ id: contacts.id, firstName: contacts.firstName, lastName: contacts.lastName, email: contacts.email, phone: contacts.phone })
+    .from(contacts)
+    .where(
+      and(
+        isNull(contacts.deletedAt),
+        or(
+          input.email ? sql`lower(${contacts.email}) = ${input.email.toLowerCase()}` : undefined,
+          digits.length >= 7 ? sql`right(regexp_replace(coalesce(${contacts.phone}, ''), '\\D', '', 'g'), 10) = ${digits}` : undefined,
+          input.lastName
+            ? sql`lower(${contacts.firstName}) = ${input.firstName.toLowerCase()} and lower(${contacts.lastName}) = ${input.lastName.toLowerCase()}`
+            : undefined,
+        ),
+      ),
+    )
+    .limit(5);
+  return rows.map((r) => ({
+    id: r.id,
+    name: contactName(r),
+    reason:
+      input.email && r.email?.toLowerCase() === input.email.toLowerCase()
+        ? "same email"
+        : digits.length >= 7 && (r.phone ?? "").replace(/\D/g, "").slice(-10) === digits
+          ? "same phone"
+          : "same name",
+  }));
+}

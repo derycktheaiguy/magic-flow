@@ -17,7 +17,7 @@ export default async function EditJobPage({
   if (!isUuid(id)) notFound();
   const data = await tenantQuery(async (tx) => {
     const job = await getJob(tx, id);
-    return job && { job, options: await jobFormOptions(tx) };
+    return job && { job, options: await jobFormOptions(tx, job.contactId) };
   }, CRM_EDITORS);
   if (!data) notFound();
   const { job: j, options } = data;

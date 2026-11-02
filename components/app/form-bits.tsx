@@ -6,7 +6,14 @@ import { Button } from "@/components/ui/button";
 // `values` echoes a rejected submission back, because React resets the form
 // after every action and would otherwise wipe what the user typed.
 export type FormState =
-  | { error?: string; fieldErrors?: Record<string, string>; ok?: string; values?: Record<string, string | string[]> }
+  | {
+      error?: string;
+      fieldErrors?: Record<string, string>;
+      ok?: string;
+      values?: Record<string, string | string[]>;
+      // Existing records that look like the one being added (see findDuplicates).
+      duplicates?: { id: string; name: string; reason: string }[];
+    }
   | undefined;
 
 export function SubmitButton({ children, pendingText, className }: { children: React.ReactNode; pendingText?: string; className?: string }) {

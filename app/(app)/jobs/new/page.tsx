@@ -15,15 +15,11 @@ export default async function NewJobPage({
 }) {
   const sp = await searchParams;
   const { options, contact, property } = await tenantQuery(async (tx) => {
-    const options = await jobFormOptions(tx);
-    const property =
-      sp.property && isUuid(sp.property)
-        ? await getProperty(tx, sp.property)
-        : null;
-    const contactId = property?.contactId ?? sp.contact;
-    const contact = options.contacts.some((c) => c.id === contactId)
-      ? await getContact(tx, contactId!)
-      : null;
+    const property = sp.property && isUuid(sp.property) ? await getProperty(tx, sp.property) : null;
+    const wanted = property?.contactId ?? sp.contact;
+    const contact = wanted && isUuid(wanted) ? await getContact(tx, wanted) : null;
+    // Starting from a client lists only their properties.
+    const options = await jobFormOptions(tx, contact?.id);
     return { options, contact, property };
   }, CRM_EDITORS);
   return (

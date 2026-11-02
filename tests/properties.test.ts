@@ -109,4 +109,18 @@ describe("Properties", () => {
     expect(await code(withTenant(db, ctx("U"), (tx) => tx.update(jobs).set({ propertyId: p.id }).where(eq(jobs.id, uJobId!))))).toBe("23503");
     expect(await code(withTenant(db, ctx("U"), (tx) => tx.insert(properties).values({ organizationId: orgs.T.org, contactId: orgs.T.landlord })))).toBe("42501");
   });
+
+  it("turns a lead into a customer when their first job is booked", async () => {
+    await withTenant(db, ctx("T"), async (tx) => {
+      const { createContact: make, getContact } = await import("@/lib/crm/contacts");
+      const lead = await make(
+        tx,
+        ctx("T"),
+        contactInput.parse({ firstName: "Bob", lastName: "Hope", email: "", phone: "", secondaryPhone: "", alternateContacts: [], companyId: "", ownerId: "", type: "lead", lifecycleStage: "estimating", source: "manual", address: {}, tags: "" }),
+        {},
+      );
+      await createJob(tx, ctx("T"), job("T", { contactId: lead, siteAddress: { line1: "1 Lake Rd", zip: "74344" } }));
+      expect(await getContact(tx, lead)).toMatchObject({ type: "customer", lifecycleStage: "won" });
+    });
+  });
 });

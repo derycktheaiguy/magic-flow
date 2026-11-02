@@ -231,3 +231,22 @@ describe("CRM records", () => {
     });
   });
 });
+
+describe("Duplicate clients", () => {
+  it("finds an existing client by email, phone or full name before a second entry is made", async () => {
+    const { findDuplicates } = await import("@/lib/crm/contacts");
+    await withTenant(db, ctx("C"), async (tx) => {
+      const bob = await createContact(tx, ctx("C"), contact({ firstName: "Bob", lastName: "Hope", email: "bob@hope.example", phone: "(405) 555-7000" }), {});
+      const find = (over: Partial<{ firstName: string; lastName: string | null; email: string | null; phone: string | null }>) =>
+        findDuplicates(tx, { firstName: "Robert", lastName: "Smith", email: null, phone: null, ...over });
+      expect(await find({ email: "BOB@hope.example" })).toEqual([{ id: bob, name: "Bob Hope", reason: "same email" }]);
+      expect((await find({ phone: "+1 405-555-7000" }))[0]).toMatchObject({ id: bob, reason: "same phone" });
+      expect((await find({ firstName: "bob", lastName: "hope" }))[0]).toMatchObject({ id: bob, reason: "same name" });
+      expect(await find({})).toEqual([]);
+    });
+    await withTenant(db, ctx("D"), async (tx) => {
+      const { findDuplicates: f } = await import("@/lib/crm/contacts");
+      expect(await f(tx, { firstName: "Bob", lastName: "Hope", email: "bob@hope.example", phone: null })).toEqual([]);
+    });
+  });
+});

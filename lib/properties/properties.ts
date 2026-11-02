@@ -177,8 +177,9 @@ export async function listProperties(
     .limit(1000);
 }
 
-// Picker for the job form: every property with its owner's name.
-export async function propertyOptions(tx: Tx) {
+// Picker for the job form. With a client, just their properties; otherwise
+// every property with its owner's name.
+export async function propertyOptions(tx: Tx, contactId?: string) {
   const rows = await tx
     .select({
       id: properties.id,
@@ -190,13 +191,15 @@ export async function propertyOptions(tx: Tx) {
     })
     .from(properties)
     .innerJoin(contacts, eq(contacts.id, properties.contactId))
-    .where(isNull(properties.deletedAt))
+    .where(and(isNull(properties.deletedAt), contactId ? eq(properties.contactId, contactId) : undefined))
     .orderBy(asc(contacts.lastName), asc(sql`${properties.address}->>'line1'`))
     .limit(5000);
   return rows.map((r) => ({
     id: r.id,
     contactId: r.contactId,
-    label: `${propertyLabel(r)} · ${contactName({ firstName: r.first, lastName: r.last })}`,
+    label: contactId
+      ? [propertyLabel(r), r.address.city].filter(Boolean).join(", ")
+      : `${propertyLabel(r)} · ${contactName({ firstName: r.first, lastName: r.last })}`,
   }));
 }
 

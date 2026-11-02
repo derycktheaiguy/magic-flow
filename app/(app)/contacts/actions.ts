@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { FormState } from "@/components/app/form-bits";
 import { tenantQuery } from "@/lib/auth/session";
-import { createContact, trashContact, updateContact } from "@/lib/crm/contacts";
+import { createContact, findDuplicates, trashContact, updateContact } from "@/lib/crm/contacts";
 import { contactInput, CRM_EDITORS, formAddress, formAlternates } from "@/lib/crm/shared";
 import { customFieldDefs } from "@/lib/db/schema";
 import type { Tx } from "@/lib/db/tenant";
@@ -37,8 +37,14 @@ export async function createContactAction(_: FormState, form: FormData): Promise
       const { values, errors } = readCustomFields(await contactDefs(tx), form);
       const fieldErrors = customFieldErrors(errors);
       if (fieldErrors) return { fieldErrors };
+      // Stop the same client being entered twice unless the user says it's someone else.
+      if (form.get("confirmDuplicate") !== "on") {
+        const duplicates = await findDuplicates(tx, parsed.data);
+        if (duplicates.length) return { duplicates };
+      }
       return { id: await createContact(tx, s, parsed.data, values) };
     }, CRM_EDITORS);
+    if (r.duplicates) return { duplicates: r.duplicates, values: formValues(form) };
     if (r.fieldErrors) return { fieldErrors: r.fieldErrors, values: formValues(form) };
     id = r.id;
   } catch (e) {
