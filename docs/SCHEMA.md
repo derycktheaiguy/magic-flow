@@ -522,12 +522,13 @@ extension_runs: id, organization_id, extension_id, version_id, entrypoint,
 
 ### import_jobs
 ```
-id, organization_id, entity, file_key (storage), mapping jsonb, dedupe_rule jsonb,
-status (enum: uploaded, mapped, dry_run, running, done, failed, rolled_back),
-rows_total, rows_created, rows_updated, rows_failed int,
+id, organization_id, entity, file_name, file_key (storage, always under <organization_id>/), headers jsonb, mapping jsonb, dedupe_rule jsonb,
+status (enum: uploaded, mapped, running, done, failed, rolled_back),
+rows_total, rows_created, rows_updated, rows_skipped, rows_failed int,
 error_report_key (storage, nullable), snapshot_key (storage, for undo of updates),
-created_by, created_at, finished_at
+created_by, created_at, updated_at, finished_at, rolled_back_at
 ```
+Rows an import creates carry `import_batch_id`, a same-organization key to this table.
 
 ### import_mapping_presets
 ```

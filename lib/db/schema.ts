@@ -224,6 +224,68 @@ export const customFieldDefs = pgTable(
 // References between org-scoped tables include organization_id, so a row can
 // never point at another organization's row (foreign key checks skip RLS).
 
+// ---------------------------------------------------------------------------
+// CSV import batches. Every row an import creates carries import_batch_id so
+// the whole batch can be undone.
+
+export const importStatusEnum = pgEnum("import_status", ["uploaded", "mapped", "running", "done", "failed", "rolled_back"]);
+export const importEntityEnum = pgEnum("import_entity", ["contact", "company", "opportunity", "job", "task"]);
+
+export const importJobs = pgTable(
+  "import_jobs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id),
+    entity: importEntityEnum("entity").notNull(),
+    fileName: text("file_name").notNull(),
+    fileKey: text("file_key").notNull(),
+    headers: jsonb("headers").$type<string[]>().notNull().default([]),
+    mapping: jsonb("mapping").$type<Record<string, string>>().notNull().default({}),
+    dedupeRule: jsonb("dedupe_rule").$type<{ match: string[]; action: "skip" | "update" | "create" }>().notNull().default({ match: ["email", "phone"], action: "skip" }),
+    status: importStatusEnum("status").notNull().default("uploaded"),
+    rowsTotal: integer("rows_total").notNull().default(0),
+    rowsCreated: integer("rows_created").notNull().default(0),
+    rowsUpdated: integer("rows_updated").notNull().default(0),
+    rowsSkipped: integer("rows_skipped").notNull().default(0),
+    rowsFailed: integer("rows_failed").notNull().default(0),
+    errorReportKey: text("error_report_key"),
+    snapshotKey: text("snapshot_key"),
+    createdBy: uuid("created_by"),
+    ...timestamps,
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+    rolledBackAt: timestamp("rolled_back_at", { withTimezone: true }),
+  },
+  (t) => [
+    unique("import_jobs_org_id").on(t.organizationId, t.id),
+    index("import_jobs_recent").on(t.organizationId, t.createdAt),
+    foreignKey({ name: "import_jobs_creator_same_org", columns: [t.organizationId, t.createdBy], foreignColumns: [profiles.organizationId, profiles.id] }),
+    check("import_jobs_keys_in_org", sql`${t.fileKey} like ${t.organizationId}::text || '/%'`),
+    pgPolicy("import_jobs_tenant_isolation", { to: appRole, using: currentOrg, withCheck: currentOrg }),
+  ],
+);
+
+// Saved column mappings. organization_id null marks a built-in preset.
+export const importMappingPresets = pgTable(
+  "import_mapping_presets",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id").references(() => organizations.id),
+    name: text("name").notNull(),
+    entity: importEntityEnum("entity").notNull(),
+    sourceSystem: text("source_system"),
+    mapping: jsonb("mapping").$type<Record<string, string>>().notNull().default({}),
+    ...timestamps,
+  },
+  (t) => [
+    pgPolicy("import_mapping_presets_read", { for: "select", to: appRole, using: sql`organization_id is null or organization_id = app.current_org()` }),
+    pgPolicy("import_mapping_presets_write", { for: "insert", to: appRole, withCheck: currentOrg }),
+    pgPolicy("import_mapping_presets_update", { for: "update", to: appRole, using: currentOrg, withCheck: currentOrg }),
+    pgPolicy("import_mapping_presets_delete", { for: "delete", to: appRole, using: currentOrg }),
+  ],
+);
+
 export const companyTypeEnum = pgEnum("company_type", ["customer", "subcontractor", "supplier", "insurance_carrier", "other"]);
 export const contactTypeEnum = pgEnum("contact_type", ["lead", "customer", "past_client"]);
 export const lifecycleStageEnum = pgEnum("lifecycle_stage", [
@@ -244,7 +306,6 @@ export type Address = { line1?: string; line2?: string; city?: string; state?: s
 // Other people to reach about the same client: spouse, tenant, property manager, adjuster.
 export type AlternateContact = { name: string; relationship?: string; phone?: string; email?: string };
 
-// import_batch_id gets its foreign key when import_jobs lands with CSV import.
 export const companies = pgTable(
   "companies",
   {
@@ -266,6 +327,7 @@ export const companies = pgTable(
   },
   (t) => [
     unique("companies_org_id").on(t.organizationId, t.id),
+    foreignKey({ name: "companies_import_same_org", columns: [t.organizationId, t.importBatchId], foreignColumns: [importJobs.organizationId, importJobs.id] }),
     index("companies_org_name").on(t.organizationId, t.name),
     pgPolicy("companies_tenant_isolation", { to: appRole, using: currentOrg, withCheck: currentOrg }),
   ],
@@ -302,6 +364,8 @@ export const contacts = pgTable(
     index("contacts_org_stage").on(t.organizationId, t.lifecycleStage),
     index("contacts_company").on(t.companyId),
     unique("contacts_org_id").on(t.organizationId, t.id),
+    index("contacts_import_batch").on(t.importBatchId),
+    foreignKey({ name: "contacts_import_same_org", columns: [t.organizationId, t.importBatchId], foreignColumns: [importJobs.organizationId, importJobs.id] }),
     foreignKey({ name: "contacts_company_same_org", columns: [t.organizationId, t.companyId], foreignColumns: [companies.organizationId, companies.id] }),
     foreignKey({ name: "contacts_owner_same_org", columns: [t.organizationId, t.ownerId], foreignColumns: [profiles.organizationId, profiles.id] }),
     check("contacts_ai_score_range", sql`${t.aiScore} is null or ${t.aiScore} between 0 and 100`),

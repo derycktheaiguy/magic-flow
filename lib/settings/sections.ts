@@ -25,7 +25,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   { id: "integrations", label: "Integrations and providers", group: "Connect", roles: ADMINS, phase: 1, description: "Your own keys for AI, email, SMS, voice, payments and calendar." },
   { id: "ai", label: "AI", group: "Connect", roles: ADMINS, phase: 2, description: "Default models, feedback capture and training-data sharing." },
   { id: "extensions", label: "Extensions", group: "Connect", roles: ADMINS, phase: 2, description: "Agent-built extensions, versions and rollbacks." },
-  { id: "data", label: "Data", group: "Data and security", roles: ADMINS, phase: 1, description: "CSV import and export, backups, duplicates and trash." },
+  { id: "data", label: "Data", group: "Data and security", roles: ADMINS, description: "CSV import and export, backups, duplicates and trash." },
   { id: "notifications", label: "Notifications", group: "Data and security", roles: ["owner", "admin", "manager", "sales", "field", "viewer"], phase: 1, description: "What you get told about, and where." },
   { id: "security", label: "Security", group: "Data and security", roles: ADMINS, phase: 1, description: "Sessions, two-factor, audit log and API keys." },
   { id: "license", label: "License and updates", group: "Install", roles: ["owner"], description: "Your license and update entitlement." },
