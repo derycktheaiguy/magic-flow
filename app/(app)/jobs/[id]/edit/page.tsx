@@ -8,7 +8,11 @@ import { trashJobAction, updateJobAction } from "../../actions";
 
 export const metadata = { title: "Edit job" };
 
-export default async function EditJobPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function EditJobPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
   const { id } = await params;
   if (!isUuid(id)) notFound();
   const data = await tenantQuery(async (tx) => {
@@ -36,6 +40,7 @@ export default async function EditJobPage({ params }: { params: Promise<{ id: st
           targetEndDate: j.targetEndDate,
           description: j.description,
           siteAddress: j.siteAddress,
+          propertyId: j.propertyId,
         }}
         {...options}
         cancelHref={`/jobs/${id}`}

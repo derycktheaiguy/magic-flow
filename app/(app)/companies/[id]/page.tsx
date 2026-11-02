@@ -1,3 +1,5 @@
+import { PropertiesCard } from "@/components/properties/properties-card";
+import { listProperties } from "@/lib/properties/properties";
 import { asc, eq } from "drizzle-orm";
 import { Globe, MapPin, Pencil, Phone, Plus } from "lucide-react";
 import Link from "next/link";
@@ -45,6 +47,7 @@ export default async function CompanyPage({
       people: await listContacts(tx, { companyId: id, limit: 200 }),
       entries: await timeline(tx, { type: "company", id }),
       files: await filesPanelData(tx, { type: "company", id }),
+      propertyList: await listProperties(tx, { companyId: id }),
       defs: await tx
         .select()
         .from(customFieldDefs)
@@ -54,7 +57,7 @@ export default async function CompanyPage({
     };
   });
   if (!data) notFound();
-  const { company: c, people, entries, files, defs, session } = data;
+  const { company: c, people, entries, files, propertyList, defs, session } = data;
   const address = formatAddress(c.address);
   const custom = c.customFields as Record<string, unknown>;
   const canEdit = (CRM_EDITORS as readonly string[]).includes(session.role);
@@ -202,6 +205,7 @@ export default async function CompanyPage({
           </Card>
         </div>
         <div className="grid h-fit min-w-0 gap-5">
+          <PropertiesCard items={propertyList} />
           <FilesPanel
             subject={{ type: "company", id }}
             files={files}

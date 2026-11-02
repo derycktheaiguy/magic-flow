@@ -5,7 +5,7 @@ import { tenantQuery } from "@/lib/auth/session";
 import { CRM_NOTE_TAKERS, isUuid } from "@/lib/crm/shared";
 import { DOC_TYPES, trashDocument, updateDocument, type DocType } from "@/lib/documents/vault";
 
-const PATHS: Record<string, string> = { contact: "contacts", company: "companies", opportunity: "deals", job: "jobs" };
+const PATHS: Record<string, string> = { contact: "contacts", company: "companies", opportunity: "deals", job: "jobs", property: "properties" };
 const refresh = (r: { subjectType: string; subjectId: string } | null) => {
   if (r) revalidatePath(`/${PATHS[r.subjectType] ?? "contacts"}/${r.subjectId}`);
 };

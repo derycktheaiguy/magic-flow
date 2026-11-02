@@ -106,6 +106,7 @@ export function AudienceBuilder({
     sources: Option[];
     jobTypes: Option[];
     channels: Option[];
+    propertyTypes: Option[];
   };
   canExport: boolean;
 }) {
@@ -275,6 +276,19 @@ export function AudienceBuilder({
                 />
               </div>
             </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>Where and what kind of property</CardTitle>
+            <CardDescription>Matches where they live or any property they own, so a landlord who lives across town still gets your neighborhood special.</CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-5">
+            <div className="grid gap-2">
+              <Label htmlFor="hoods">Neighborhoods or subdivisions</Label>
+              <Input id="hoods" defaultValue={(f.neighborhoods ?? []).join(", ")} onBlur={(e) => set({ neighborhoods: csvList(e.target.value) })} placeholder="Westwood, Brookhaven" />
+            </div>
+            <Chips legend="Property type" options={options.propertyTypes} value={f.propertyTypes} onChange={(v) => set({ propertyTypes: v })} />
           </CardContent>
         </Card>
         <Card>

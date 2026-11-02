@@ -5,6 +5,7 @@ import { contactPicker, ensureBoard, getDeal, stagesOf } from "@/lib/boards/deal
 import { addActivity } from "@/lib/crm/activities";
 import { addressSchema, contactName, likePattern } from "@/lib/crm/shared";
 import { contacts, jobPhases, jobs, pipelineStages, pipelines, profiles } from "@/lib/db/schema";
+import { propertyOptions, resolveProperty } from "@/lib/properties/properties";
 import type { TenantContext, Tx } from "@/lib/db/tenant";
 import { todayISO } from "@/lib/format";
 
@@ -106,6 +107,13 @@ export const jobInput = z.object({
     .optional()
     .transform((v) => v || null),
   siteAddress: addressSchema,
+  // Empty means: use the client's property at the site address, creating it if new.
+  propertyId: z
+    .string()
+    .trim()
+    .optional()
+    .refine((v) => !v || z.uuid().safeParse(v).success, "Pick from the list.")
+    .transform((v) => v || null),
 });
 export type JobInput = z.infer<typeof jobInput>;
 
@@ -120,6 +128,10 @@ export async function createJob(tx: Tx, ctx: TenantContext, input: JobInput, opt
     .from(contacts)
     .where(and(eq(contacts.id, input.contactId), isNull(contacts.deletedAt)));
   if (!contact) return null;
+  const property = await resolveProperty(tx, ctx, input.contactId, input.propertyId, input.siteAddress);
+  if (input.propertyId && !property) return null;
+  // A picked property's address wins; otherwise the typed address (which made or found the property).
+  const siteAddress = input.propertyId && property ? property.address : Object.keys(input.siteAddress).length ? input.siteAddress : (property?.address ?? {});
   const pipelineId = await ensureBoard(tx, ctx, "production");
   const [first] = await stagesOf(tx, pipelineId);
   // Serializes numbering inside this organization so two new jobs never share a number.
@@ -128,6 +140,8 @@ export async function createJob(tx: Tx, ctx: TenantContext, input: JobInput, opt
     .insert(jobs)
     .values({
       ...input,
+      siteAddress,
+      propertyId: property?.id ?? null,
       organizationId: ctx.organizationId,
       companyId: contact.companyId,
       opportunityId: opts.opportunityId ?? null,
@@ -168,6 +182,7 @@ export async function createJobFromDeal(tx: Tx, ctx: TenantContext, dealId: stri
       targetEndDate: null,
       description: null,
       siteAddress: c?.address ?? {},
+      propertyId: null,
     },
     { opportunityId: dealId },
   );
@@ -293,9 +308,11 @@ export async function updateJob(tx: Tx, ctx: TenantContext, id: string, input: J
   const before = await getJob(tx, id);
   if (!before) return false;
   const [contact] = await tx.select({ companyId: contacts.companyId }).from(contacts).where(eq(contacts.id, input.contactId));
+  const property = await resolveProperty(tx, ctx, input.contactId, input.propertyId, input.siteAddress);
+  if (input.propertyId && !property) return false;
   await tx
     .update(jobs)
-    .set({ ...input, companyId: contact?.companyId ?? null, actualEndDate: input.status === "complete" ? (before.actualEndDate ?? today()) : before.actualEndDate, updatedAt: new Date() })
+    .set({ ...input, propertyId: property?.id ?? null, siteAddress: input.propertyId && property ? property.address : Object.keys(input.siteAddress).length ? input.siteAddress : (property?.address ?? {}), companyId: contact?.companyId ?? null, actualEndDate: input.status === "complete" ? (before.actualEndDate ?? today()) : before.actualEndDate, updatedAt: new Date() })
     .where(eq(jobs.id, id));
   if (before.status !== input.status)
     await addActivity(tx, ctx, { type: "job", id }, {
@@ -365,5 +382,5 @@ export async function jobFormOptions(tx: Tx) {
     contactPicker(tx),
     tx.select({ id: profiles.id, fullName: profiles.fullName }).from(profiles).where(eq(profiles.isActive, true)).orderBy(asc(profiles.fullName)),
   ]);
-  return { contacts: contactList, people, types: JOB_TYPES, statuses: JOB_STATUSES, labels: JOB_LABELS };
+  return { contacts: contactList, people, properties: await propertyOptions(tx), types: JOB_TYPES, statuses: JOB_STATUSES, labels: JOB_LABELS };
 }

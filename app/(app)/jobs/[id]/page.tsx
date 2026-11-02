@@ -2,6 +2,7 @@ import { UpcomingCard } from "@/components/calendar/upcoming-card";
 import { upcomingFor } from "@/lib/calendar/events";
 import {
   CalendarRange,
+  Home,
   CircleDollarSign,
   FolderKanban,
   MapPin,
@@ -180,6 +181,16 @@ export default async function JobPage({
                     </a>
                   ) : null}
                 </Row>
+                {j.propertyId && (
+                  <Row icon={Home} term="Property">
+                    <Link
+                      href={`/properties/${j.propertyId}`}
+                      className="hover:underline"
+                    >
+                      All work at this property
+                    </Link>
+                  </Row>
+                )}
                 <Row icon={CircleDollarSign} term="Contract value">
                   {j.contractValue ? money(j.contractValue) : null}
                 </Row>

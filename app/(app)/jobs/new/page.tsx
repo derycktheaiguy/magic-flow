@@ -1,18 +1,30 @@
 import { JobForm } from "@/components/projects/job-form";
 import { tenantQuery } from "@/lib/auth/session";
-import { CRM_EDITORS } from "@/lib/crm/shared";
+import { CRM_EDITORS, isUuid } from "@/lib/crm/shared";
+import { getProperty } from "@/lib/properties/properties";
 import { getContact } from "@/lib/crm/contacts";
 import { jobFormOptions } from "@/lib/projects/jobs";
 import { createJobAction } from "../actions";
 
 export const metadata = { title: "New job" };
 
-export default async function NewJobPage({ searchParams }: { searchParams: Promise<{ contact?: string }> }) {
+export default async function NewJobPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ contact?: string; property?: string }>;
+}) {
   const sp = await searchParams;
-  const { options, contact } = await tenantQuery(async (tx) => {
+  const { options, contact, property } = await tenantQuery(async (tx) => {
     const options = await jobFormOptions(tx);
-    const contact = options.contacts.some((c) => c.id === sp.contact) ? await getContact(tx, sp.contact!) : null;
-    return { options, contact };
+    const property =
+      sp.property && isUuid(sp.property)
+        ? await getProperty(tx, sp.property)
+        : null;
+    const contactId = property?.contactId ?? sp.contact;
+    const contact = options.contacts.some((c) => c.id === contactId)
+      ? await getContact(tx, contactId!)
+      : null;
+    return { options, contact, property };
   }, CRM_EDITORS);
   return (
     <div className="mx-auto grid max-w-3xl gap-5">
@@ -30,10 +42,17 @@ export default async function NewJobPage({ searchParams }: { searchParams: Promi
           startDate: null,
           targetEndDate: null,
           description: null,
-          siteAddress: contact?.address ?? {},
+          siteAddress: property ? {} : (contact?.address ?? {}),
+          propertyId: property?.id ?? null,
         }}
         {...options}
-        cancelHref={contact ? `/contacts/${contact.id}` : "/jobs"}
+        cancelHref={
+          property
+            ? `/properties/${property.id}`
+            : contact
+              ? `/contacts/${contact.id}`
+              : "/jobs"
+        }
         submitLabel="Create job"
       />
     </div>

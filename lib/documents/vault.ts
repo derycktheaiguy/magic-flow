@@ -4,6 +4,7 @@ import { getDeal } from "@/lib/boards/deals";
 import { getCompany } from "@/lib/crm/companies";
 import { getContact } from "@/lib/crm/contacts";
 import { getJob } from "@/lib/projects/jobs";
+import { getProperty } from "@/lib/properties/properties";
 import type { Subject } from "@/lib/crm/tags";
 import { documents, profiles } from "@/lib/db/schema";
 import type { TenantContext, Tx } from "@/lib/db/tenant";
@@ -80,6 +81,7 @@ export async function subjectExists(tx: Tx, s: Subject) {
   if (s.type === "company") return !!(await getCompany(tx, s.id));
   if (s.type === "opportunity") return !!(await getDeal(tx, s.id));
   if (s.type === "job") return !!(await getJob(tx, s.id));
+  if (s.type === "property") return !!(await getProperty(tx, s.id));
   return false;
 }
 

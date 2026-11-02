@@ -12,6 +12,7 @@ import { toCsv } from "@/lib/data/csv";
 import { audiences, contacts, type AudienceFilters } from "@/lib/db/schema";
 import type { TenantContext, Tx } from "@/lib/db/tenant";
 import { JOB_LABELS, JOB_TYPES } from "@/lib/projects/jobs";
+import { PROPERTY_TYPES } from "@/lib/properties/properties";
 
 export const CHANNELS = [
   { key: "any", label: "Everyone who matches" },
@@ -36,6 +37,8 @@ export const audienceFiltersSchema = z.object({
   lastJobMonthsMax: months,
   cities: words,
   zips: words,
+  neighborhoods: words,
+  propertyTypes: list(PROPERTY_TYPES),
   channel: z.enum(["any", "email", "sms", "mail"]).optional(),
   includeWatch: z.boolean().optional(),
 });
@@ -110,17 +113,18 @@ export function audienceWhere(
     w.push(
       sql`${lastJobDone} >= (current_date - make_interval(months => ${f.lastJobMonthsMax}))`,
     );
-  if (f.cities?.length)
-    w.push(
-      sql`lower(${contacts.address}->>'city') in (${lowerList(f.cities)})`,
-    );
-  if (f.zips?.length)
-    w.push(
-      sql`left(${contacts.address}->>'zip', 5) in (${sql.join(
-        f.zips.map((z) => sql`${z.slice(0, 5)}`),
-        sql`, `,
-      )})`,
-    );
+  // Place filters match where the client lives or any property they own.
+  const place = (onContact: SQL, onProperty: SQL) =>
+    sql`(${onContact} or exists (select 1 from properties p where p.contact_id = ${contacts.id} and p.deleted_at is null and ${onProperty}))`;
+  if (f.cities?.length) w.push(place(sql`lower(${contacts.address}->>'city') in (${lowerList(f.cities)})`, sql`lower(p.address->>'city') in (${lowerList(f.cities)})`));
+  if (f.zips?.length) {
+    const zips = sql.join(f.zips.map((z) => sql`${z.slice(0, 5)}`), sql`, `);
+    w.push(place(sql`left(${contacts.address}->>'zip', 5) in (${zips})`, sql`left(p.address->>'zip', 5) in (${zips})`));
+  }
+  if (f.neighborhoods?.length)
+    w.push(sql`exists (select 1 from properties p where p.contact_id = ${contacts.id} and p.deleted_at is null and lower(p.neighborhood) in (${lowerList(f.neighborhoods)}))`);
+  if (f.propertyTypes?.length)
+    w.push(sql`exists (select 1 from properties p where p.contact_id = ${contacts.id} and p.deleted_at is null and ${inList(sql`p.type::text`, f.propertyTypes)})`);
   return and(...w)!;
 }
 

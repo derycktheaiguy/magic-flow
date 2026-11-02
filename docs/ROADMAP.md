@@ -40,6 +40,8 @@ Order for the rest of Phase 1: the usable core first (boards, jobs and tasks, ca
 - [x] CSV import and export (`lib/data`), Settings > Data: contacts import with automatic column matching (common CRM and JobNimbus-style headers, custom fields), status read into stage and type, owner matched to users, company created from a column, notes and tags, duplicate rules (email, phone, name and street; skip, fill in, or add), a preview before anything saves, one-transaction run stamped with `import_batch_id`, an error CSV of rows with problems, and undo by batch. CSV export of contacts, companies, deals and jobs, audited, safe to open in spreadsheets.
 - [ ] Import follow-ups: jobs and deals import on the same engine, saved mapping presets, a verified JobNimbus preset built from a real export file, background run in the worker for very large files, full backup export.
 - [x] Repeat-business marketing groundwork: client standing (good, be careful, do not serve, with a private reason and a warning on the record), email and text marketing permission with history, more trade job types (siding, gutters, windows and doors, painting, fence, concrete, kitchen or bath, flooring), and saved audiences in Marketing: filter by work done and not done, months since the last job, type, stage, source, tags, city and ZIP, and channel (email, consented texts, mailing address). Live count and preview, starter ideas, CSV download for an email tool or flyer mail merge. "Do not serve" clients are never included; unsubscribed people never get email.
+- [x] Properties: one client (landlord, investor, property manager, business) owns many properties, each with address, neighborhood, type, year built, access notes, its jobs, files and notes. Jobs pick a property or create one from the site address; existing jobs were backfilled. Marketing lists filter by neighborhood and property type, and place filters match where clients live or own property.
+- [ ] Contact preferences: preferred language, preferred channel (call, text, email) and best time to reach, used by the assistant and the sequencing engine (SCENARIOS).
 - [ ] Basic automations engine (`lib/automations`): record and stage triggers, create-task and change-stage actions, run history.
 - [ ] Notifications: in-app, plus email once messaging lands.
 - [ ] Lead intake interface `lib/leads/intake`: `intake_events` plus manual entry and CSV import posting through it.
@@ -49,7 +51,7 @@ Order for the rest of Phase 1: the usable core first (boards, jobs and tasks, ca
 - [ ] Agent memory v1 (AI_FEATURES 12): `ai_memories`, `embeddings`, fact extraction from saved notes, tenant-scoped retrieval into the assistant, Settings > AI > Memory to review and correct.
 - [ ] Command palette and quick add: Ctrl K search across every record, + menu for contact, job, task.
 - [ ] KPI tiles on the home screen: leads, sold, close rate, estimating conversion by week, month, quarter, year.
-- [ ] Salesforce-grade controls (PARITY): basic forecast, lead assignment rules, duplicate matching and merge, stage validation rules, field history, saved list views, mass update, record visibility by role.
+- [ ] Salesforce-grade controls (PARITY): basic forecast, lead assignment rules, duplicate matching and merge, stage validation rules, field history, saved list views, mass update (including reassigning everything a departing user owned), record visibility by role.
 - [ ] Easy install: one-command installer that generates `.env` with strong secrets and runs migrations, plus onboarding mode (ONBOARDING.md): resumable setup checklist with a step registry, steps 1 to 7 (company, brand, license, AI with test, trade templates, data import or sample data, team), and sample data with one-click removal.
 
 Done when: a contractor can import their contacts and jobs from a CSV export of their old CRM, run sales and production boards, schedule work, store job documents, add their own custom fields, capture leads manually or by voice, chat with an assistant on their own key, and stand it all up with one command and a wizard.
@@ -72,6 +74,7 @@ Goal: the product you charge for. Money trail, communication, the agent builder,
 - [ ] **Extension agent builder:** agent panel that plans, drafts, validates, previews, and installs Tier 1 extensions; versioning and one-click rollback; `.mfx` export and import.
 - [ ] **Tier 2 sandbox:** runtime spike and choice, Extension SDK v1, permission prompts, `extension_runs` log, required tests.
 - [ ] Lead scoring: `lead_scores`, `ai_runs` worker job, score and rank on the board.
+- [ ] Gaps from SCENARIOS.md: separate owner and billing contact on a property; transfer a property to a new owner with its history; referred-by links and referral rewards; commission splits; warranty terms, expiry and callback jobs linked to the original; named crews (including sub crews that are not users) on events and work orders; offline queue for photos and notes; progress billing draws; two-party insurance checks and mortgage endorsement tracking; radius targeting around a job (geocoded addresses); maintenance reminders per job type on an interval (gutter cleaning, deck sealing).
 - [ ] Outcome learning and red flags (AI_FEATURES 12 and 13): pattern memories from won and lost deals, `lead_flags` with reasons, behavior-only fairness rule tested in the eval suite.
 - [ ] Approval processes, learned forecast win rates, visual flow builder, commissions.
 - [ ] Document intelligence: `document_extractions`, extraction on upload, confirm-before-fill.
@@ -102,6 +105,8 @@ Goal: integrations contractors expect, plus the features that push toward Procor
 - [ ] Change orders: full flow with approvals and signatures.
 - [ ] Calendar sync: two-way Google and Outlook via `external_calendar_tokens`.
 - [ ] Next best action suggestions on contacts and deals.
+- [ ] Canvassing map: pins, territories and door-knock results that feed the lead intake (storm restoration).
+- [ ] Lien and notice deadline tracking per job (rules vary by state; configurable per install, reviewed by the client's counsel).
 - [ ] Deeper project management toward Procore: phase budgets versus actuals, document version history views, crew scheduling views.
 - [ ] Tier 3 change proposals: agent drafts a core patch for vendor review.
 - [ ] Optional native mobile wrapper if a client needs app-store presence.

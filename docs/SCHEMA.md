@@ -151,6 +151,17 @@ start_date, target_end_date, actual_end_date, stage_entered_at,
 owner_id (profile), created_at, updated_at, deleted_at
 ```
 
+### properties
+The places work happens. One client can own many; every job belongs to one.
+```
+id, organization_id, contact_id (owner or client), company_id (nullable),
+name (nickname), address jsonb, neighborhood,
+type (enum: single_family, multi_family, rental, condo_townhome, commercial, church_nonprofit, land, other),
+year_built, access_notes, notes, custom_fields jsonb, import_batch_id,
+created_at, updated_at, deleted_at
+```
+Jobs carry `property_id` (same-organization key). Typing a site address on a job reuses the client's property at that street and ZIP, or creates it.
+
 ### job_phases
 ```
 id, organization_id, job_id, name, position int,

@@ -1,3 +1,5 @@
+import { PropertiesCard } from "@/components/properties/properties-card";
+import { listProperties } from "@/lib/properties/properties";
 import { UpcomingCard } from "@/components/calendar/upcoming-card";
 import { upcomingFor } from "@/lib/calendar/events";
 import { asc, eq } from "drizzle-orm";
@@ -63,6 +65,7 @@ export default async function ContactPage({
       deals: await dealsForContact(tx, id),
       files: await filesPanelData(tx, { type: "contact", id }),
       jobList: await jobsForContact(tx, id),
+      propertyList: await listProperties(tx, { contactId: id }),
       upcoming: await upcomingFor(tx, { type: "contact", id }),
       taskList: await tasksFor(tx, { type: "contact", id }),
       people: (await contactFormOptions(tx)).people,
@@ -81,6 +84,7 @@ export default async function ContactPage({
     deals,
     files,
     jobList,
+    propertyList,
     taskList,
     people,
     upcoming,
@@ -266,6 +270,7 @@ export default async function ContactPage({
               </p>
             </CardContent>
           </Card>
+          <PropertiesCard items={propertyList} addHref={canEdit ? `/properties/new?contact=${id}` : undefined} />
           <Card>
             <CardHeader className="flex flex-row items-center justify-between gap-2">
               <CardTitle>Deals</CardTitle>

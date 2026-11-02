@@ -2,7 +2,7 @@ import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { taggables, tags } from "@/lib/db/schema";
 import type { TenantContext, Tx } from "@/lib/db/tenant";
 
-export type Subject = { type: "contact" | "company" | "job" | "opportunity"; id: string };
+export type Subject = { type: "contact" | "company" | "job" | "opportunity" | "property"; id: string };
 
 export async function tagsFor(tx: Tx, subjectType: Subject["type"], ids: string[]) {
   if (ids.length === 0) return new Map<string, string[]>();

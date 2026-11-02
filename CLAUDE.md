@@ -70,7 +70,7 @@ The UI must look like a top-tier product, not a bootstrapped template. No drab p
 ## How to work this build
 
 1. Start at `/docs/ROADMAP.md`. Work the current phase only.
-2. Before writing a table, read `/docs/SCHEMA.md`. Before writing an AI feature, read `/docs/AI_FEATURES.md`. Before touching extensions, automations, or custom fields, read `/docs/EXTENSIONS.md`. Before adding a setting, read `/docs/SETTINGS.md`. Before adding a setup step, read `/docs/ONBOARDING.md`.
+2. Before writing a table, read `/docs/SCHEMA.md`. Before writing an AI feature, read `/docs/AI_FEATURES.md`. Before touching extensions, automations, or custom fields, read `/docs/EXTENSIONS.md`. Before adding a setting, read `/docs/SETTINGS.md`. Before adding a setup step, read `/docs/ONBOARDING.md`. Before calling a phase done, walk `/docs/SCENARIOS.md`.
 3. Write migrations first, then data access, then API, then UI.
 4. Every new table ships with its RLS policy in the same migration. A table without an RLS policy is a bug.
 5. Test tenant isolation. A user in org A must never read or write org B data, verified by a test, not by inspection.
@@ -92,6 +92,7 @@ magic-flow/
     SETTINGS.md
     PARITY.md
     ONBOARDING.md
+    SCENARIOS.md            real-world situations and how each is handled
   app/                      Next.js App Router (UI + API routes)
   lib/
     ai/                     provider gateway, feature modules

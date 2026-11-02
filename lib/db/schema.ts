@@ -304,7 +304,7 @@ export const contactSourceEnum = pgEnum("contact_source", ["website_chatbot", "v
 export const clientStandingEnum = pgEnum("client_standing", ["good", "watch", "do_not_service"]);
 export const emailConsentEnum = pgEnum("email_consent", ["unknown", "subscribed", "unsubscribed"]);
 export const smsConsentEnum = pgEnum("sms_consent", ["unknown", "consented", "opted_out"]);
-export const activitySubjectEnum = pgEnum("activity_subject", ["contact", "company", "job", "opportunity"]);
+export const activitySubjectEnum = pgEnum("activity_subject", ["contact", "company", "job", "opportunity", "property"]);
 export const activityTypeEnum = pgEnum("activity_type", ["note", "call", "email", "sms", "meeting", "status_change", "system"]);
 
 export type Address = { line1?: string; line2?: string; city?: string; state?: string; zip?: string };
@@ -606,6 +606,44 @@ export const documents = pgTable(
 );
 
 // ---------------------------------------------------------------------------
+// Properties: the places work happens. One client (a landlord, a property
+// manager, a business) can own many; every job belongs to one.
+
+export const propertyTypeEnum = pgEnum("property_type", ["single_family", "multi_family", "rental", "condo_townhome", "commercial", "church_nonprofit", "land", "other"]);
+
+export const properties = pgTable(
+  "properties",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id),
+    contactId: uuid("contact_id").notNull(),
+    companyId: uuid("company_id"),
+    name: text("name"),
+    address: jsonb("address").$type<Address>().notNull().default({}),
+    neighborhood: text("neighborhood"),
+    type: propertyTypeEnum("type").notNull().default("single_family"),
+    yearBuilt: integer("year_built"),
+    accessNotes: text("access_notes"),
+    notes: text("notes"),
+    customFields: jsonb("custom_fields").notNull().default({}),
+    importBatchId: uuid("import_batch_id"),
+    ...timestamps,
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+  },
+  (t) => [
+    unique("properties_org_id").on(t.organizationId, t.id),
+    index("properties_contact").on(t.contactId),
+    index("properties_zip").on(t.organizationId, sql`left(${t.address}->>'zip', 5)`),
+    foreignKey({ name: "properties_contact_same_org", columns: [t.organizationId, t.contactId], foreignColumns: [contacts.organizationId, contacts.id] }),
+    foreignKey({ name: "properties_company_same_org", columns: [t.organizationId, t.companyId], foreignColumns: [companies.organizationId, companies.id] }),
+    check("properties_year_built", sql`${t.yearBuilt} is null or ${t.yearBuilt} between 1600 and 2200`),
+    pgPolicy("properties_tenant_isolation", { to: appRole, using: currentOrg, withCheck: currentOrg }),
+  ],
+);
+
+// ---------------------------------------------------------------------------
 // Projects: jobs move across production boards, split into phases, and carry
 // tasks. Tasks also hang off deals and contacts for sales follow-ups.
 
@@ -624,6 +662,7 @@ export const jobs = pgTable(
     contactId: uuid("contact_id").notNull(),
     companyId: uuid("company_id"),
     opportunityId: uuid("opportunity_id"),
+    propertyId: uuid("property_id"),
     name: text("name").notNull(),
     jobNumber: integer("job_number").notNull(),
     pipelineId: uuid("pipeline_id").notNull(),
@@ -652,6 +691,8 @@ export const jobs = pgTable(
     uniqueIndex("jobs_one_per_deal").on(t.opportunityId).where(sql`${t.opportunityId} is not null and ${t.deletedAt} is null`),
     index("jobs_board").on(t.pipelineId, t.stageId),
     index("jobs_contact").on(t.contactId),
+    index("jobs_property").on(t.propertyId),
+    foreignKey({ name: "jobs_property_same_org", columns: [t.organizationId, t.propertyId], foreignColumns: [properties.organizationId, properties.id] }),
     foreignKey({ name: "jobs_stage_same_pipeline", columns: [t.organizationId, t.pipelineId, t.stageId], foreignColumns: [pipelineStages.organizationId, pipelineStages.pipelineId, pipelineStages.id] }),
     foreignKey({ name: "jobs_contact_same_org", columns: [t.organizationId, t.contactId], foreignColumns: [contacts.organizationId, contacts.id] }),
     foreignKey({ name: "jobs_company_same_org", columns: [t.organizationId, t.companyId], foreignColumns: [companies.organizationId, companies.id] }),
@@ -796,6 +837,8 @@ export type AudienceFilters = {
   lastJobMonthsMax?: number;
   cities?: string[];
   zips?: string[];
+  neighborhoods?: string[];
+  propertyTypes?: string[];
   sources?: string[];
   channel?: "email" | "sms" | "mail" | "any";
   includeWatch?: boolean;

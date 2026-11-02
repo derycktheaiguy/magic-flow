@@ -7,7 +7,7 @@ import { db } from "@/lib/db/client";
 import { withTenant } from "@/lib/db/tenant";
 import { addDocument, checkFile, DOC_TYPES, MAX_FILES_PER_UPLOAD, subjectExists, type DocType } from "@/lib/documents/vault";
 
-const SUBJECTS = { contact: "contacts", company: "companies", opportunity: "deals", job: "jobs" } as const;
+const SUBJECTS = { contact: "contacts", company: "companies", opportunity: "deals", job: "jobs", property: "properties" } as const;
 
 // Uploads one or more files to a contact, company or deal.
 export async function POST(req: NextRequest) {

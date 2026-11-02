@@ -92,6 +92,13 @@
       "when": 1793610152831,
       "tag": "0012_more_job_types",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1793610667688,
+      "tag": "0013_properties",
+      "breakpoints": true
     }
   ]
 }
