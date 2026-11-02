@@ -107,6 +107,21 @@ export function ContactForm({
         </CardContent>
       </Card>
       <Card>
+        <CardContent>
+          <AddressFields value={values.address} state={state} />
+        </CardContent>
+      </Card>
+      {defs.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>More details</CardTitle>
+          </CardHeader>
+          <CardContent className="grid gap-4 sm:grid-cols-2">
+            <CustomFieldInputs defs={defs} values={values.customFields} errors={state?.fieldErrors} />
+          </CardContent>
+        </Card>
+      )}
+      <Card>
         <CardHeader>
           <CardTitle>Relationship and marketing</CardTitle>
         </CardHeader>
@@ -127,21 +142,6 @@ export function ContactForm({
           </p>
         </CardContent>
       </Card>
-      <Card>
-        <CardContent className="pt-6">
-          <AddressFields value={values.address} state={state} />
-        </CardContent>
-      </Card>
-      {defs.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle>More details</CardTitle>
-          </CardHeader>
-          <CardContent className="grid gap-4 sm:grid-cols-2">
-            <CustomFieldInputs defs={defs} values={values.customFields} errors={state?.fieldErrors} />
-          </CardContent>
-        </Card>
-      )}
       <div className="flex flex-wrap gap-3">
         <SubmitButton className="h-11 px-6">{submitLabel}</SubmitButton>
         <Link href={cancelHref} className={buttonVariants({ variant: "outline", size: "lg" })}>
