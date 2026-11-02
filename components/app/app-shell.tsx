@@ -5,6 +5,7 @@ import {
   CalendarDays,
   ListChecks,
   Megaphone,
+  Sparkles,
   FolderKanban,
   HardHat,
   LayoutDashboard,
@@ -28,6 +29,7 @@ const NAV = [
   { href: "/calendar", label: "Calendar", icon: CalendarDays },
   { href: "/tasks", label: "Tasks", icon: ListChecks },
   { href: "/marketing", label: "Marketing", icon: Megaphone, phone: false },
+  { href: "/assistant", label: "Assistant", icon: Sparkles, phone: false },
   { href: "/settings", label: "Settings", icon: Settings, phone: false },
 ] as const;
 

@@ -15,6 +15,7 @@ import {
   UsersRound,
   Megaphone,
   ShieldAlert,
+  Sparkles,
 } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -126,7 +127,10 @@ export default async function ContactPage({
           </div>
         </div>
         {c.phone && (
-          <a href={telHref(c.phone)} className={buttonVariants({ variant: "outline", size: "lg" })}>
+          <a
+            href={telHref(c.phone)}
+            className={buttonVariants({ variant: "outline", size: "lg" })}
+          >
             <Phone /> Call
           </a>
         )}
@@ -139,15 +143,27 @@ export default async function ContactPage({
           </a>
         )}
         {canEdit && (
-          <Link href={`/jobs/new?contact=${id}`} className={buttonVariants({ size: "lg" })}>
+          <Link
+            href={`/jobs/new?contact=${id}`}
+            className={buttonVariants({ size: "lg" })}
+          >
             <HardHat /> Add job
           </Link>
         )}
         {canEdit && (
-          <Link href={`/deals/new?contact=${id}`} className={buttonVariants({ variant: "outline", size: "lg" })}>
+          <Link
+            href={`/deals/new?contact=${id}`}
+            className={buttonVariants({ variant: "outline", size: "lg" })}
+          >
             <Plus /> Add deal
           </Link>
         )}
+        <Link
+          href={`/assistant?about=contact:${id}`}
+          className={buttonVariants({ variant: "outline", size: "lg" })}
+        >
+          <Sparkles /> Ask AI
+        </Link>
         {canEdit && (
           <Link
             href={`/contacts/${id}/edit`}
@@ -167,10 +183,21 @@ export default async function ContactPage({
               : "flex items-start gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm"
           }
         >
-          <ShieldAlert className={c.standing === "do_not_service" ? "mt-0.5 size-5 shrink-0 text-destructive" : "mt-0.5 size-5 shrink-0 text-amber-700 dark:text-amber-300"} aria-hidden />
+          <ShieldAlert
+            className={
+              c.standing === "do_not_service"
+                ? "mt-0.5 size-5 shrink-0 text-destructive"
+                : "mt-0.5 size-5 shrink-0 text-amber-700 dark:text-amber-300"
+            }
+            aria-hidden
+          />
           <p>
-            <span className="font-semibold">{label(c.standing)}.</span> {c.standingReason ? c.standingReason.replace(/([^.!?])$/, "$1.") : "No reason noted."}
-            {c.standing === "do_not_service" && " Left out of every marketing list."}
+            <span className="font-semibold">{label(c.standing)}.</span>{" "}
+            {c.standingReason
+              ? c.standingReason.replace(/([^.!?])$/, "$1.")
+              : "No reason noted."}
+            {c.standing === "do_not_service" &&
+              " Left out of every marketing list."}
           </p>
         </div>
       )}
@@ -281,7 +308,10 @@ export default async function ContactPage({
               </p>
             </CardContent>
           </Card>
-          <PropertiesCard items={propertyList} addHref={canEdit ? `/properties/new?contact=${id}` : undefined} />
+          <PropertiesCard
+            items={propertyList}
+            addHref={canEdit ? `/properties/new?contact=${id}` : undefined}
+          />
           <Card>
             <CardHeader className="flex flex-row items-center justify-between gap-2">
               <CardTitle>Deals</CardTitle>

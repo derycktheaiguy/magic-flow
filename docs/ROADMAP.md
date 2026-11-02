@@ -45,9 +45,9 @@ Order for the rest of Phase 1: the usable core first (boards, jobs and tasks, ca
 - [ ] Basic automations engine (`lib/automations`): record and stage triggers, create-task and change-stage actions, run history.
 - [ ] Notifications: in-app, plus email once messaging lands.
 - [ ] Lead intake interface `lib/leads/intake`: `intake_events` plus manual entry and CSV import posting through it.
-- [ ] AI gateway `lib/ai/gateway`: OpenAI-compatible chat and embed, BYOK provider settings with Test connection, keys encrypted at rest. Verified against at least one local Ollama model and one hosted provider.
+- [x] AI gateway `lib/ai/gateway`: OpenAI-compatible chat and embed, Settings › AI with presets (Ollama local and Cloud, OpenAI, DeepSeek, OpenRouter, custom), Test connection, one default per kind, keys AES-256-GCM encrypted and never shown, model calls outside database transactions. Tested against a fake provider; still to verify in the browser against the local Ollama models and one hosted provider.
 - [ ] Voice-fill: speak to populate lead and job fields through the gateway, user confirms before save.
-- [ ] Minimal AI assistant: a chat panel using the org's provider, history stored, reading the record's notes.
+- [x] Minimal AI assistant: Assistant page and "Ask AI" on clients, deals, jobs, properties and companies; reads pinned and recent notes, tasks, jobs, deals, properties and appointments; chats private to each user (RLS). Browser check pending.
 - [ ] Agent memory v1 (AI_FEATURES 12): `ai_memories`, `embeddings`, fact extraction from saved notes, tenant-scoped retrieval into the assistant, Settings > AI > Memory to review and correct.
 - [ ] Command palette and quick add: Ctrl K search across every record, + menu for contact, job, task.
 - [ ] KPI tiles on the home screen: leads, sold, close rate, estimating conversion by week, month, quarter, year.
