@@ -1,6 +1,13 @@
 import { UpcomingCard } from "@/components/calendar/upcoming-card";
 import { upcomingFor } from "@/lib/calendar/events";
-import { CalendarClock, CircleX, Clock, Pencil, UserRound } from "lucide-react";
+import {
+  CalendarClock,
+  CircleX,
+  Clock,
+  Pencil,
+  UserRound,
+  Sparkles,
+} from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Timeline } from "@/components/crm/timeline";
@@ -128,6 +135,12 @@ export default async function DealPage({
             />
           )
         )}
+        <Link
+          href={`/assistant?about=opportunity:${id}`}
+          className={buttonVariants({ variant: "outline", size: "lg" })}
+        >
+          <Sparkles /> Ask AI
+        </Link>
         {canEdit && (
           <Link
             href={`/deals/${id}/edit`}

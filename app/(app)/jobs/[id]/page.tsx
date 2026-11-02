@@ -10,6 +10,7 @@ import {
   Phone,
   UserRound,
   Wallet,
+  Sparkles,
 } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -151,6 +152,12 @@ export default async function JobPage({
             <Phone /> Call client
           </a>
         )}
+        <Link
+          href={`/assistant?about=job:${id}`}
+          className={buttonVariants({ variant: "outline", size: "lg" })}
+        >
+          <Sparkles /> Ask AI
+        </Link>
         {canEdit && (
           <Link
             href={`/jobs/${id}/edit`}

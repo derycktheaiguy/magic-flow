@@ -24,7 +24,7 @@ type Tokens = Record<string, Oklch>;
 function lightTokens(h: number, c: number): Tokens {
   const ink: Oklch = [0.22, 0.02, h];
   return {
-    background: [0.99, 0.004, h],
+    background: [0.975, 0.006, h],
     foreground: ink,
     card: [1, 0, 0],
     "card-foreground": ink,
@@ -39,8 +39,9 @@ function lightTokens(h: number, c: number): Tokens {
     accent: [0.94, c * 0.25, h],
     "accent-foreground": [0.32, c * 0.7, h],
     destructive: [0.55, 0.21, 27],
-    border: [0.9, 0.012, h],
-    input: [0.86, 0.014, h],
+    // Strong enough to see in daylight: cards and dividers, then form fields.
+    border: [0.84, 0.014, h],
+    input: [0.7, 0.02, h],
     ring: [0.6, c * 0.8, h],
     sidebar: [0.975, 0.012, h],
     "sidebar-foreground": ink,
@@ -79,8 +80,8 @@ function darkTokens(h: number, c: number, id: ThemeId): Tokens {
     accent: [base + 0.09, c * 1.5, h],
     "accent-foreground": paper,
     destructive: [0.7, 0.18, 25],
-    border: [base + 0.12, c, h],
-    input: [base + 0.15, c, h],
+    border: [base + 0.17, c, h],
+    input: [base + 0.3, c, h],
     ring: [0.7, 0.1, accentHue],
     sidebar: [base - 0.03, c, h],
     "sidebar-foreground": paper,

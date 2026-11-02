@@ -864,3 +864,90 @@ export const audiences = pgTable(
     pgPolicy("audiences_tenant_isolation", { to: appRole, using: currentOrg, withCheck: currentOrg }),
   ],
 );
+
+// ---------------------------------------------------------------------------
+// AI. Every model call goes through lib/ai/gateway using the organization's
+// own provider (BYOK). Keys are encrypted at rest and never leave the server.
+
+export const aiProviderEnum = pgEnum("ai_provider", ["ollama", "ollama_cloud", "openai", "deepseek", "openrouter", "custom"]);
+export const aiKindEnum = pgEnum("ai_kind", ["chat", "embedding"]);
+export const aiRoleEnum = pgEnum("ai_role", ["system", "user", "assistant", "tool"]);
+
+export const aiProviderConfigs = pgTable(
+  "ai_provider_configs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id),
+    label: text("label").notNull(),
+    provider: aiProviderEnum("provider").notNull(),
+    baseUrl: text("base_url").notNull(),
+    apiKeyEnc: text("api_key_enc"),
+    keyHint: text("key_hint"),
+    model: text("model").notNull(),
+    kind: aiKindEnum("kind").notNull().default("chat"),
+    isDefault: boolean("is_default").notNull().default(false),
+    lastTestedAt: timestamp("last_tested_at", { withTimezone: true }),
+    lastTestOk: boolean("last_test_ok"),
+    lastTestMessage: text("last_test_message"),
+    createdBy: uuid("created_by"),
+    ...timestamps,
+  },
+  (t) => [
+    unique("ai_provider_configs_org_id").on(t.organizationId, t.id),
+    uniqueIndex("ai_provider_configs_one_default").on(t.organizationId, t.kind).where(sql`${t.isDefault}`),
+    foreignKey({ name: "ai_provider_configs_creator_same_org", columns: [t.organizationId, t.createdBy], foreignColumns: [profiles.organizationId, profiles.id] }),
+    pgPolicy("ai_provider_configs_tenant_isolation", { to: appRole, using: currentOrg, withCheck: currentOrg }),
+  ],
+);
+
+// Assistant chats are private to the person who had them.
+const ownChat = sql`organization_id = app.current_org() and profile_id = app.current_profile()`;
+
+export const aiConversations = pgTable(
+  "ai_conversations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id),
+    profileId: uuid("profile_id").notNull(),
+    title: text("title").notNull().default("New chat"),
+    subjectType: activitySubjectEnum("subject_type"),
+    subjectId: uuid("subject_id"),
+    ...timestamps,
+  },
+  (t) => [
+    unique("ai_conversations_org_id").on(t.organizationId, t.id),
+    index("ai_conversations_mine").on(t.profileId, t.updatedAt),
+    foreignKey({ name: "ai_conversations_profile_same_org", columns: [t.organizationId, t.profileId], foreignColumns: [profiles.organizationId, profiles.id] }),
+    pgPolicy("ai_conversations_owner", { to: appRole, using: ownChat, withCheck: ownChat }),
+  ],
+);
+
+export const aiMessages = pgTable(
+  "ai_messages",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id),
+    conversationId: uuid("conversation_id").notNull(),
+    role: aiRoleEnum("role").notNull(),
+    content: text("content").notNull(),
+    tokens: integer("tokens"),
+    modelUsed: text("model_used"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("ai_messages_conversation").on(t.conversationId, t.createdAt),
+    foreignKey({ name: "ai_messages_conversation_same_org", columns: [t.organizationId, t.conversationId], foreignColumns: [aiConversations.organizationId, aiConversations.id] }).onDelete("cascade"),
+    // Only messages in the caller's own conversations.
+    pgPolicy("ai_messages_owner", {
+      to: appRole,
+      using: sql`organization_id = app.current_org() and exists (select 1 from ai_conversations c where c.id = conversation_id and c.profile_id = app.current_profile())`,
+      withCheck: sql`organization_id = app.current_org() and exists (select 1 from ai_conversations c where c.id = conversation_id and c.profile_id = app.current_profile())`,
+    }),
+  ],
+);

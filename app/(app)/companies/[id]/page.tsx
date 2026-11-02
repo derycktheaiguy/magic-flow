@@ -1,7 +1,7 @@
 import { PropertiesCard } from "@/components/properties/properties-card";
 import { listProperties } from "@/lib/properties/properties";
 import { asc, eq } from "drizzle-orm";
-import { Globe, MapPin, Pencil, Phone, Plus } from "lucide-react";
+import { Globe, MapPin, Pencil, Phone, Plus, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { StageBadge, TagList } from "@/components/crm/stage-badge";
@@ -57,7 +57,15 @@ export default async function CompanyPage({
     };
   });
   if (!data) notFound();
-  const { company: c, people, entries, files, propertyList, defs, session } = data;
+  const {
+    company: c,
+    people,
+    entries,
+    files,
+    propertyList,
+    defs,
+    session,
+  } = data;
   const address = formatAddress(c.address);
   const custom = c.customFields as Record<string, unknown>;
   const canEdit = (CRM_EDITORS as readonly string[]).includes(session.role);
@@ -93,6 +101,12 @@ export default async function CompanyPage({
             <Phone /> Call
           </a>
         )}
+        <Link
+          href={`/assistant?about=company:${id}`}
+          className={buttonVariants({ variant: "outline", size: "lg" })}
+        >
+          <Sparkles /> Ask AI
+        </Link>
         {canEdit && (
           <Link
             href={`/companies/${id}/edit`}

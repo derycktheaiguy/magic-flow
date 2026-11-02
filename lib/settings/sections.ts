@@ -23,7 +23,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   { id: "automations", label: "Automations", group: "Work", roles: ADMINS, phase: 1, description: "When this happens, do that. The agent can write these for you." },
   { id: "lead-capture", label: "Lead capture", group: "Connect", roles: ADMINS, phase: 1, description: "Website chatbot, web forms and lead sources." },
   { id: "integrations", label: "Integrations and providers", group: "Connect", roles: ADMINS, phase: 1, description: "Your own keys for AI, email, SMS, voice, payments and calendar." },
-  { id: "ai", label: "AI", group: "Connect", roles: ADMINS, phase: 2, description: "Default models, feedback capture and training-data sharing." },
+  { id: "ai", label: "AI", group: "Connect", roles: ADMINS, description: "Connect your own AI key or a free local model, and pick the defaults." },
   { id: "extensions", label: "Extensions", group: "Connect", roles: ADMINS, phase: 2, description: "Agent-built extensions, versions and rollbacks." },
   { id: "data", label: "Data", group: "Data and security", roles: ADMINS, description: "CSV import and export, backups, duplicates and trash." },
   { id: "notifications", label: "Notifications", group: "Data and security", roles: ["owner", "admin", "manager", "sales", "field", "viewer"], phase: 1, description: "What you get told about, and where." },
