@@ -58,10 +58,12 @@ export function AppShell({
         <header className="sticky top-0 z-30 hidden h-16 shrink-0 items-center gap-6 border-b border-sidebar-border bg-sidebar px-6 text-sidebar-foreground md:flex">
           <Link href="/" className="flex min-w-0 shrink-0 items-center gap-3">
             <img src="/icon.svg" alt="" className="size-8 rounded-lg" />
-            <span className="hidden max-w-48 truncate font-semibold tracking-tight lg:block">{orgName}</span>
+            <span className="hidden max-w-48 truncate font-semibold tracking-tight 2xl:block">{orgName}</span>
           </Link>
-          {/* Between tablet and laptop widths the links shrink to icons; labels stay for screen readers. */}
-          <nav className="flex min-w-0 flex-1 items-center gap-1" aria-label="Main">
+          {/* Labels need about 1440px. Below that the four desktop-only links
+              go to icons first, then all of them under laptop width; labels
+              stay for screen readers and as tooltips. The nav never widens the page. */}
+          <nav className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto [scrollbar-width:none]" aria-label="Main">
             {NAV.map((item) => {
               const Icon = item.icon;
               if ("phase" in item)
@@ -87,7 +89,7 @@ export function AppShell({
                   )}
                 >
                   <Icon className="size-4" />
-                  <span className="sr-only lg:not-sr-only">{item.label}</span>
+                  <span className={"phone" in item ? "sr-only 2xl:not-sr-only" : "sr-only lg:not-sr-only"}>{item.label}</span>
                 </Link>
               );
             })}
