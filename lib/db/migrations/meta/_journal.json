@@ -64,6 +64,13 @@
       "when": 1793606554457,
       "tag": "0008_projects",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1793607289563,
+      "tag": "0009_calendar",
+      "breakpoints": true
     }
   ]
 }

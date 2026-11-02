@@ -1,3 +1,5 @@
+import { UpcomingCard } from "@/components/calendar/upcoming-card";
+import { upcomingFor } from "@/lib/calendar/events";
 import { asc, eq } from "drizzle-orm";
 import {
   Building2,
@@ -59,6 +61,7 @@ export default async function ContactPage({
       deals: await dealsForContact(tx, id),
       files: await filesPanelData(tx, { type: "contact", id }),
       jobList: await jobsForContact(tx, id),
+      upcoming: await upcomingFor(tx, { type: "contact", id }),
       taskList: await tasksFor(tx, { type: "contact", id }),
       people: (await contactFormOptions(tx)).people,
       defs: await tx
@@ -78,6 +81,7 @@ export default async function ContactPage({
     jobList,
     taskList,
     people,
+    upcoming,
     defs,
     session,
   } = data;
@@ -333,6 +337,11 @@ export default async function ContactPage({
           </Card>
         </div>
         <div className="grid h-fit min-w-0 gap-5">
+          <UpcomingCard
+            subject={`contact:${id}`}
+            events={upcoming}
+            canWrite={canNote}
+          />
           <TasksPanel
             subject={{ type: "contact", id }}
             tasks={taskList}

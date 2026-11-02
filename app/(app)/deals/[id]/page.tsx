@@ -1,3 +1,5 @@
+import { UpcomingCard } from "@/components/calendar/upcoming-card";
+import { upcomingFor } from "@/lib/calendar/events";
 import { CalendarClock, CircleX, Clock, Pencil, UserRound } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -49,6 +51,7 @@ export default async function DealPage({
         },
       ]),
       job: await jobForDeal(tx, id),
+      upcoming: await upcomingFor(tx, { type: "opportunity", id }),
       taskList: await tasksFor(tx, { type: "opportunity", id }),
       people: await tx
         .select({ id: profiles.id, fullName: profiles.fullName })
@@ -59,7 +62,16 @@ export default async function DealPage({
     };
   });
   if (!data) notFound();
-  const { deal: d, entries, files, job, taskList, people, session } = data;
+  const {
+    deal: d,
+    entries,
+    files,
+    job,
+    taskList,
+    people,
+    upcoming,
+    session,
+  } = data;
   const canEdit = (CRM_EDITORS as readonly string[]).includes(session.role);
   const prob = Number(d.probability ?? 0);
 
@@ -168,6 +180,13 @@ export default async function DealPage({
           </CardContent>
         </Card>
         <div className="grid h-fit min-w-0 gap-5">
+          <UpcomingCard
+            subject={`opportunity:${id}`}
+            events={upcoming}
+            canWrite={(CRM_NOTE_TAKERS as readonly string[]).includes(
+              session.role,
+            )}
+          />
           <TasksPanel
             subject={{ type: "opportunity", id }}
             tasks={taskList}

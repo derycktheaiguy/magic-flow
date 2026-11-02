@@ -630,3 +630,64 @@ export const tasks = pgTable(
     pgPolicy("tasks_tenant_isolation", { to: appRole, using: currentOrg, withCheck: currentOrg }),
   ],
 );
+
+// ---------------------------------------------------------------------------
+// Native calendar. Times are stored in UTC and shown in the business time zone.
+
+export const eventTypeEnum = pgEnum("event_type", ["appointment", "site_visit", "inspection", "install", "crew", "delivery", "follow_up", "meeting", "other"]);
+export const attendeeResponseEnum = pgEnum("attendee_response", ["pending", "accepted", "declined"]);
+
+export const calendarEvents = pgTable(
+  "calendar_events",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id),
+    title: text("title").notNull(),
+    description: text("description"),
+    type: eventTypeEnum("type").notNull().default("appointment"),
+    subjectType: activitySubjectEnum("subject_type"),
+    subjectId: uuid("subject_id"),
+    startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
+    endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
+    allDay: boolean("all_day").notNull().default(false),
+    location: text("location"),
+    createdBy: uuid("created_by"),
+    ...timestamps,
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+  },
+  (t) => [
+    index("calendar_events_range").on(t.organizationId, t.startsAt),
+    index("calendar_events_subject").on(t.subjectType, t.subjectId),
+    unique("calendar_events_org_id").on(t.organizationId, t.id),
+    foreignKey({ name: "calendar_events_creator_same_org", columns: [t.organizationId, t.createdBy], foreignColumns: [profiles.organizationId, profiles.id] }),
+    check("calendar_events_ends_after_start", sql`${t.endsAt} >= ${t.startsAt}`),
+    check("calendar_events_subject_pair", sql`(${t.subjectType} is null) = (${t.subjectId} is null)`),
+    pgPolicy("calendar_events_tenant_isolation", { to: appRole, using: currentOrg, withCheck: currentOrg }),
+  ],
+);
+
+export const eventAttendees = pgTable(
+  "event_attendees",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id),
+    eventId: uuid("event_id").notNull(),
+    profileId: uuid("profile_id"),
+    externalName: text("external_name"),
+    externalEmail: text("external_email"),
+    response: attendeeResponseEnum("response").notNull().default("pending"),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex("event_attendees_person").on(t.eventId, t.profileId).where(sql`${t.profileId} is not null`),
+    index("event_attendees_profile").on(t.profileId),
+    foreignKey({ name: "event_attendees_event_same_org", columns: [t.organizationId, t.eventId], foreignColumns: [calendarEvents.organizationId, calendarEvents.id] }).onDelete("cascade"),
+    foreignKey({ name: "event_attendees_profile_same_org", columns: [t.organizationId, t.profileId], foreignColumns: [profiles.organizationId, profiles.id] }),
+    check("event_attendees_someone", sql`${t.profileId} is not null or ${t.externalName} is not null or ${t.externalEmail} is not null`),
+    pgPolicy("event_attendees_tenant_isolation", { to: appRole, using: currentOrg, withCheck: currentOrg }),
+  ],
+);

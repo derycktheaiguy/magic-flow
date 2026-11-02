@@ -1,3 +1,5 @@
+import { UpcomingCard } from "@/components/calendar/upcoming-card";
+import { upcomingFor } from "@/lib/calendar/events";
 import {
   CalendarRange,
   CircleDollarSign,
@@ -49,26 +51,46 @@ export default async function JobPage({
   const data = await tenantQuery(async (tx, s) => {
     const job = await getJob(tx, id);
     if (!job) return null;
-    const [phases, taskList, entries, files, people] = await Promise.all([
-      phasesOf(tx, id),
-      tasksFor(tx, { type: "job", id }),
-      timeline(tx, { type: "job", id }),
-      filesPanelData(tx, { type: "job", id }, [
-        {
-          subject: { type: "contact", id: job.contactId },
-          from: job.contactName,
-        },
-      ]),
-      tx
-        .select({ id: profiles.id, fullName: profiles.fullName })
-        .from(profiles)
-        .where(eq(profiles.isActive, true))
-        .orderBy(asc(profiles.fullName)),
-    ]);
-    return { job, phases, taskList, entries, files, people, session: s };
+    const [phases, taskList, entries, files, people, upcoming] =
+      await Promise.all([
+        phasesOf(tx, id),
+        tasksFor(tx, { type: "job", id }),
+        timeline(tx, { type: "job", id }),
+        filesPanelData(tx, { type: "job", id }, [
+          {
+            subject: { type: "contact", id: job.contactId },
+            from: job.contactName,
+          },
+        ]),
+        tx
+          .select({ id: profiles.id, fullName: profiles.fullName })
+          .from(profiles)
+          .where(eq(profiles.isActive, true))
+          .orderBy(asc(profiles.fullName)),
+        upcomingFor(tx, { type: "job", id }),
+      ]);
+    return {
+      job,
+      phases,
+      taskList,
+      entries,
+      files,
+      people,
+      upcoming,
+      session: s,
+    };
   });
   if (!data) notFound();
-  const { job: j, phases, taskList, entries, files, people, session } = data;
+  const {
+    job: j,
+    phases,
+    taskList,
+    entries,
+    files,
+    people,
+    upcoming,
+    session,
+  } = data;
   const canEdit = (CRM_EDITORS as readonly string[]).includes(session.role);
   const canNote = (CRM_NOTE_TAKERS as readonly string[]).includes(session.role);
   const address = formatAddress(j.siteAddress);
@@ -205,6 +227,11 @@ export default async function JobPage({
           />
         </div>
         <div className="grid h-fit min-w-0 gap-5">
+          <UpcomingCard
+            subject={`job:${id}`}
+            events={upcoming}
+            canWrite={canNote}
+          />
           <TasksPanel
             subject={{ type: "job", id }}
             tasks={taskList}

@@ -268,17 +268,17 @@ visible_sections text[], expires_at, revoked_at, created_by, created_at
 Native calendar so the AI can read and write the schedule with no external dependency.
 ```
 id, organization_id, title, description,
-type (enum: site_visit, crew, follow_up, meeting, inspection, delivery, other),
-subject_type (nullable enum: contact, job, opportunity), subject_id (nullable),
-starts_at timestamptz, ends_at timestamptz, all_day boolean,
-location jsonb, created_by (profile),
-created_at, updated_at
+type (enum: appointment, site_visit, inspection, install, crew, delivery, follow_up, meeting, other),
+subject_type (nullable enum: contact, job, opportunity), subject_id (nullable; set together with subject_type),
+starts_at timestamptz, ends_at timestamptz (>= starts_at), all_day boolean (whole local days, ends at the next local midnight),
+location text, created_by (profile),
+created_at, updated_at, deleted_at
 ```
 
 ### event_attendees
 ```
-id, organization_id, event_id, profile_id (nullable), external_name, external_email,
-response (enum: pending, accepted, declined)
+id, organization_id, event_id, profile_id (nullable, one row per person per event), external_name, external_email,
+response (enum: pending, accepted, declined), created_at, updated_at
 ```
 
 ### external_calendar_tokens (Phase 3)

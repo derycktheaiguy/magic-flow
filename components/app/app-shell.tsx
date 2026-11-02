@@ -24,9 +24,9 @@ const NAV = [
   { href: "/companies", label: "Companies", icon: Building2, phone: false },
   { href: "/boards", label: "Boards", icon: FolderKanban },
   { href: "/jobs", label: "Jobs", icon: HardHat },
+  { href: "/calendar", label: "Calendar", icon: CalendarDays },
   { href: "/tasks", label: "Tasks", icon: ListChecks },
-  { href: "/calendar", label: "Calendar", icon: CalendarDays, phase: 1 },
-  { href: "/settings", label: "Settings", icon: Settings },
+  { href: "/settings", label: "Settings", icon: Settings, phone: false },
 ] as const;
 
 export type NavLayout = "sidebar" | "top";

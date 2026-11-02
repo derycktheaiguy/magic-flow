@@ -1,6 +1,7 @@
 "use client";
 
-import { Check, ChevronsUpDown, LayoutPanelLeft, LayoutPanelTop, LogOut, Palette, PanelsTopLeft } from "lucide-react";
+import { Check, ChevronsUpDown, LayoutPanelLeft, LayoutPanelTop, LogOut, Palette, PanelsTopLeft, Settings } from "lucide-react";
+import Link from "next/link";
 import { useTransition } from "react";
 import { setMyNavLayoutAction, setMyThemeAction } from "@/app/(app)/settings/actions";
 import { signOutAction } from "@/app/(auth)/actions";
@@ -108,6 +109,10 @@ export function UserMenu({
           ))}
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
+        {/* Settings is off the phone tab bar, so it lives here too. */}
+        <DropdownMenuItem className="h-10" render={<Link href="/settings" />}>
+          <Settings className="size-4" /> Settings
+        </DropdownMenuItem>
         <DropdownMenuItem className="h-10" onClick={() => start(() => signOutAction())}>
           <LogOut className="size-4" /> Sign out
         </DropdownMenuItem>
