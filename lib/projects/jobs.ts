@@ -4,10 +4,11 @@ import { audit } from "@/lib/audit";
 import { contactPicker, ensureBoard, getDeal, markContactWon, stagesOf } from "@/lib/boards/deals";
 import { addActivity } from "@/lib/crm/activities";
 import { addressSchema, contactName, likePattern } from "@/lib/crm/shared";
-import { contacts, jobPhases, jobs, pipelineStages, pipelines, profiles } from "@/lib/db/schema";
+import { contacts, jobPhases, jobs, pipelineStages, pipelines, profiles, properties } from "@/lib/db/schema";
 import { propertyOptions, resolveProperty } from "@/lib/properties/properties";
 import type { TenantContext, Tx } from "@/lib/db/tenant";
 import { todayISO } from "@/lib/format";
+import { insuranceOptions } from "@/lib/projects/insurance";
 
 export const JOB_TYPES = [
   "roof",
@@ -114,15 +115,28 @@ export const jobInput = z.object({
     .optional()
     .refine((v) => !v || z.uuid().safeParse(v).success, "Pick from the list.")
     .transform((v) => v || null),
+  // Saved on the property, so marketing lists can pull every client in a neighborhood.
+  neighborhood: z
+    .string()
+    .trim()
+    .max(120)
+    .optional()
+    .transform((v) => v || null),
 });
 export type JobInput = z.infer<typeof jobInput>;
+
+// A typed neighborhood lands on the job's property (where marketing looks for it).
+async function setNeighborhood(tx: Tx, propertyId: string | undefined, neighborhood: string | null) {
+  if (!propertyId || !neighborhood) return;
+  await tx.update(properties).set({ neighborhood, updatedAt: new Date() }).where(eq(properties.id, propertyId));
+}
 
 async function nextJobNumber(tx: Tx) {
   const [r] = await tx.select({ n: sql<number>`coalesce(max(${jobs.jobNumber}), 1000)::int + 1` }).from(jobs);
   return r.n;
 }
 
-export async function createJob(tx: Tx, ctx: TenantContext, input: JobInput, opts: { opportunityId?: string; phases?: boolean } = {}) {
+export async function createJob(tx: Tx, ctx: TenantContext, { neighborhood, ...input }: JobInput, opts: { opportunityId?: string; phases?: boolean } = {}) {
   const [contact] = await tx
     .select({ companyId: contacts.companyId })
     .from(contacts)
@@ -132,6 +146,7 @@ export async function createJob(tx: Tx, ctx: TenantContext, input: JobInput, opt
   if (input.propertyId && !property) return null;
   // A picked property's address wins; otherwise the typed address (which made or found the property).
   const siteAddress = input.propertyId && property ? property.address : Object.keys(input.siteAddress).length ? input.siteAddress : (property?.address ?? {});
+  await setNeighborhood(tx, property?.id, neighborhood);
   const pipelineId = await ensureBoard(tx, ctx, "production");
   const [first] = await stagesOf(tx, pipelineId);
   // Serializes numbering inside this organization so two new jobs never share a number.
@@ -185,6 +200,7 @@ export async function createJobFromDeal(tx: Tx, ctx: TenantContext, dealId: stri
       description: null,
       siteAddress: c?.address ?? {},
       propertyId: null,
+      neighborhood: null,
     },
     { opportunityId: dealId },
   );
@@ -263,12 +279,13 @@ export async function jobBoardCards(tx: Tx, pipelineId: string) {
 
 export async function getJob(tx: Tx, id: string) {
   const [row] = await tx
-    .select({ job: jobs, stageName: pipelineStages.name, pipelineName: pipelines.name, contactFirst: contacts.firstName, contactLast: contacts.lastName, contactPhone: contacts.phone, ownerName: profiles.fullName })
+    .select({ job: jobs, stageName: pipelineStages.name, pipelineName: pipelines.name, contactFirst: contacts.firstName, contactLast: contacts.lastName, contactPhone: contacts.phone, ownerName: profiles.fullName, neighborhood: properties.neighborhood })
     .from(jobs)
     .innerJoin(pipelineStages, eq(pipelineStages.id, jobs.stageId))
     .innerJoin(pipelines, eq(pipelines.id, jobs.pipelineId))
     .innerJoin(contacts, eq(contacts.id, jobs.contactId))
     .leftJoin(profiles, eq(profiles.id, jobs.ownerId))
+    .leftJoin(properties, eq(properties.id, jobs.propertyId))
     .where(and(eq(jobs.id, id), isNull(jobs.deletedAt)));
   if (!row) return null;
   return {
@@ -278,6 +295,7 @@ export async function getJob(tx: Tx, id: string) {
     contactName: contactName({ firstName: row.contactFirst, lastName: row.contactLast }),
     contactPhone: row.contactPhone,
     ownerName: row.ownerName,
+    neighborhood: row.neighborhood,
   };
 }
 
@@ -306,12 +324,13 @@ export async function moveJob(tx: Tx, ctx: TenantContext, id: string, stageId: s
   return { ok: true as const };
 }
 
-export async function updateJob(tx: Tx, ctx: TenantContext, id: string, input: JobInput) {
+export async function updateJob(tx: Tx, ctx: TenantContext, id: string, { neighborhood, ...input }: JobInput) {
   const before = await getJob(tx, id);
   if (!before) return false;
   const [contact] = await tx.select({ companyId: contacts.companyId }).from(contacts).where(eq(contacts.id, input.contactId));
   const property = await resolveProperty(tx, ctx, input.contactId, input.propertyId, input.siteAddress);
   if (input.propertyId && !property) return false;
+  await setNeighborhood(tx, property?.id, neighborhood);
   await tx
     .update(jobs)
     .set({ ...input, propertyId: property?.id ?? null, siteAddress: input.propertyId && property ? property.address : Object.keys(input.siteAddress).length ? input.siteAddress : (property?.address ?? {}), companyId: contact?.companyId ?? null, actualEndDate: input.status === "complete" ? (before.actualEndDate ?? today()) : before.actualEndDate, updatedAt: new Date() })
@@ -363,8 +382,8 @@ export async function setPhaseStatus(tx: Tx, ctx: TenantContext, id: string, sta
     .update(jobPhases)
     .set({
       status,
-      startDate: status === "not_started" ? undefined : sql`coalesce(${jobPhases.startDate}, current_date)`,
-      endDate: status === "done" ? sql`coalesce(${jobPhases.endDate}, current_date)` : null,
+      startDate: status === "not_started" ? undefined : sql`coalesce(${jobPhases.startDate}, ${today()}::date)`,
+      endDate: status === "done" ? sql`coalesce(${jobPhases.endDate}, ${today()}::date)` : null,
       updatedAt: new Date(),
     })
     .where(eq(jobPhases.id, id))
@@ -380,9 +399,26 @@ export async function removePhase(tx: Tx, id: string) {
 }
 
 export async function jobFormOptions(tx: Tx, contactId?: string) {
-  const [contactList, people] = await Promise.all([
+  const [contactList, people, hoods, insurance] = await Promise.all([
     contactPicker(tx),
     tx.select({ id: profiles.id, fullName: profiles.fullName }).from(profiles).where(eq(profiles.isActive, true)).orderBy(asc(profiles.fullName)),
+    // Neighborhoods already in use, offered as suggestions so one place is never spelled two ways.
+    tx
+      .selectDistinct({ n: properties.neighborhood })
+      .from(properties)
+      .where(and(isNull(properties.deletedAt), sql`coalesce(trim(${properties.neighborhood}), '') <> ''`))
+      .orderBy(properties.neighborhood)
+      .limit(500),
+    insuranceOptions(tx),
   ]);
-  return { contacts: contactList, people, properties: await propertyOptions(tx, contactId), types: JOB_TYPES, statuses: JOB_STATUSES, labels: JOB_LABELS };
+  return {
+    contacts: contactList,
+    people,
+    properties: await propertyOptions(tx, contactId),
+    types: JOB_TYPES,
+    statuses: JOB_STATUSES,
+    labels: JOB_LABELS,
+    neighborhoods: hoods.map((h) => h.n as string),
+    ...insurance,
+  };
 }

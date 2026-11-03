@@ -1,7 +1,8 @@
+import { AskAiButton } from "@/components/ai/assistant-panel";
 import { PropertiesCard } from "@/components/properties/properties-card";
 import { listProperties } from "@/lib/properties/properties";
 import { asc, eq } from "drizzle-orm";
-import { Globe, MapPin, Pencil, Phone, Plus, Sparkles } from "lucide-react";
+import { Globe, MapPin, Pencil, Phone, Plus } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { StageBadge, TagList } from "@/components/crm/stage-badge";
@@ -101,12 +102,7 @@ export default async function CompanyPage({
             <Phone /> Call
           </a>
         )}
-        <Link
-          href={`/assistant?about=company:${id}`}
-          className={buttonVariants({ variant: "outline", size: "lg" })}
-        >
-          <Sparkles /> Ask AI
-        </Link>
+        <AskAiButton subject={{ type: "company", id }} label={c.name} />
         {canEdit && (
           <Link
             href={`/companies/${id}/edit`}

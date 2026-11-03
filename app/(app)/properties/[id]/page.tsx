@@ -1,3 +1,4 @@
+import { AskAiButton } from "@/components/ai/assistant-panel";
 import {
   Building2,
   CalendarClock,
@@ -7,7 +8,6 @@ import {
   Plus,
   Trees,
   UserRound,
-  Sparkles,
 } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -100,12 +100,7 @@ export default async function PropertyPage({
             <Plus /> New job here
           </Link>
         )}
-        <Link
-          href={`/assistant?about=property:${id}`}
-          className={buttonVariants({ variant: "outline", size: "lg" })}
-        >
-          <Sparkles /> Ask AI
-        </Link>
+        <AskAiButton subject={{ type: "property", id }} label={propertyLabel(p)} />
         {canEdit && (
           <Link
             href={`/properties/${id}/edit`}

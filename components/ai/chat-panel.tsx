@@ -17,11 +17,17 @@ export function ChatPanel({
   subject,
   initial,
   suggestions,
+  onConversation,
+  className,
 }: {
   conversationId: string | null;
   subject: AskSubject | null;
   initial: Msg[];
   suggestions: string[];
+  /** Set by the side panel, which keeps the chat in place instead of moving
+   *  to the chat's own page. */
+  onConversation?: (id: string) => void;
+  className?: string;
 }) {
   const router = useRouter();
   const [messages, setMessages] = useState<Msg[]>(initial);
@@ -52,7 +58,8 @@ export function ChatPanel({
       });
       if (r.conversationId && r.conversationId !== convId) {
         setConvId(r.conversationId);
-        router.replace(`/assistant/${r.conversationId}`, { scroll: false });
+        if (onConversation) onConversation(r.conversationId);
+        else router.replace(`/assistant/${r.conversationId}`, { scroll: false });
       }
       if (r.error) setError(r.error);
       else if (r.reply)
@@ -64,14 +71,15 @@ export function ChatPanel({
   };
 
   return (
-    <div className="flex min-h-[60dvh] flex-col rounded-xl border bg-card">
+    <div className={cn("flex min-h-[60dvh] flex-col rounded-xl border bg-card", className)}>
       <div className="flex-1 space-y-4 overflow-y-auto p-4" aria-live="polite">
         {messages.length === 0 && (
           <div className="grid gap-3 py-6 text-center">
             <Sparkles className="mx-auto size-8 text-primary" aria-hidden />
             <p className="text-sm text-muted-foreground">
-              Ask anything. The assistant reads this record&apos;s notes, tasks,
-              jobs and history.
+              {subject
+                ? "Ask anything. The assistant reads this record’s notes, tasks, jobs and history."
+                : "Ask anything: a text to write, a plan for the day, or a question about the trade."}
             </p>
             <div className="flex flex-wrap justify-center gap-2">
               {suggestions.map((s) => (

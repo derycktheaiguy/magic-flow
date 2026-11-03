@@ -1,3 +1,4 @@
+import { AskAiButton } from "@/components/ai/assistant-panel";
 import { UpcomingCard } from "@/components/calendar/upcoming-card";
 import { upcomingFor } from "@/lib/calendar/events";
 import {
@@ -6,7 +7,6 @@ import {
   Clock,
   Pencil,
   UserRound,
-  Sparkles,
 } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -135,12 +135,7 @@ export default async function DealPage({
             />
           )
         )}
-        <Link
-          href={`/assistant?about=opportunity:${id}`}
-          className={buttonVariants({ variant: "outline", size: "lg" })}
-        >
-          <Sparkles /> Ask AI
-        </Link>
+        <AskAiButton subject={{ type: "opportunity", id }} label={d.title} />
         {canEdit && (
           <Link
             href={`/deals/${id}/edit`}

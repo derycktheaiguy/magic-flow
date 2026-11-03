@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useMemo } from "react";
+import { useActionState, useMemo, useState } from "react";
 import {
+  FieldError,
   FormMessage,
   SubmitButton,
   type FormState,
@@ -14,9 +15,20 @@ import {
 } from "@/components/crm/form-parts";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/native";
+import { NativeSelect, Textarea } from "@/components/ui/native";
 import type { Address } from "@/lib/db/schema";
+import {
+  ADJUSTER_ROLES,
+  INSURANCE_LABELS,
+  PAYMENT_METHODS,
+  SETTLEMENT_BASES,
+  type AdjusterRole,
+  type AdjusterRow,
+} from "@/lib/projects/insurance";
+
+type AdjusterValue = Pick<AdjusterRow, "id" | "name" | "phone" | "phoneExt" | "email">;
 
 export type JobFormValues = {
   name: string;
@@ -31,6 +43,15 @@ export type JobFormValues = {
   description: string | null;
   siteAddress: Address;
   propertyId: string | null;
+  neighborhood: string | null;
+  paymentMethod: string | null;
+  carrierName: string | null;
+  claimNumber: string | null;
+  policyNumber: string | null;
+  dateOfLoss: string | null;
+  deductible: string | null;
+  settlementBasis: string | null;
+  adjusters: Record<AdjusterRole, AdjusterValue | null>;
 };
 
 const opts = (labels: Record<string, string>, keys: readonly string[]) =>
@@ -45,6 +66,9 @@ export function JobForm({
   types,
   statuses,
   labels,
+  neighborhoods,
+  carriers,
+  adjusters,
   cancelHref,
   submitLabel,
 }: {
@@ -56,6 +80,9 @@ export function JobForm({
   types: readonly string[];
   statuses: readonly string[];
   labels: Record<string, string>;
+  neighborhoods: string[];
+  carriers: { id: string; name: string }[];
+  adjusters: AdjusterRow[];
   cancelHref: string;
   submitLabel: string;
 }) {
@@ -75,8 +102,21 @@ export function JobForm({
             sub[`address.${k}`] ?? "",
           ]),
         ),
+        adjusters: Object.fromEntries(
+          ADJUSTER_ROLES.map((r) => [
+            r,
+            {
+              id: sub[`adj.${r}.id`] ?? "",
+              name: sub[`adj.${r}.name`] ?? "",
+              phone: sub[`adj.${r}.phone`] ?? "",
+              phoneExt: sub[`adj.${r}.phoneExt`] ?? "",
+              email: sub[`adj.${r}.email`] ?? "",
+            },
+          ]),
+        ) as JobFormValues["adjusters"],
       }
     : initial;
+  const [payment, setPayment] = useState(values.paymentMethod ?? "");
   // Remount after each rejected submit: selects only read defaultValue on mount.
   const version = useMemo(() => Math.random().toString(36), [state]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
@@ -119,6 +159,22 @@ export function JobForm({
             defaultValue={values.status}
             options={opts(labels, statuses)}
           />
+          <div className="grid gap-2">
+            <Label htmlFor="paymentMethod">How it&apos;s paid</Label>
+            <NativeSelect
+              id="paymentMethod"
+              name="paymentMethod"
+              value={payment}
+              onChange={(e) => setPayment(e.target.value)}
+            >
+              <option value="">Not set</option>
+              {PAYMENT_METHODS.map((m) => (
+                <option key={m} value={m}>
+                  {INSURANCE_LABELS[m]}
+                </option>
+              ))}
+            </NativeSelect>
+          </div>
           <SelectField
             name="ownerId"
             title="Project manager"
@@ -169,6 +225,75 @@ export function JobForm({
           </div>
         </CardContent>
       </Card>
+      {/* Kept in the form (hidden) when not insurance, so switching the
+          payment method back and forth never loses what was typed. */}
+      <Card className={payment === "insurance" ? undefined : "hidden"}>
+        <CardHeader>
+          <CardTitle>Insurance claim</CardTitle>
+        </CardHeader>
+        <CardContent className="grid gap-4 sm:grid-cols-2">
+          <TextField
+            name="carrierName"
+            title="Insurance company"
+            state={state}
+            defaultValue={values.carrierName}
+            list="carrier-options"
+            autoComplete="off"
+            placeholder="State Farm"
+          />
+          <datalist id="carrier-options">
+            {carriers.map((c) => (
+              <option key={c.id} value={c.name} />
+            ))}
+          </datalist>
+          <TextField
+            name="claimNumber"
+            title="Claim number"
+            state={state}
+            defaultValue={values.claimNumber}
+            autoComplete="off"
+          />
+          <TextField
+            name="policyNumber"
+            title="Policy number"
+            state={state}
+            defaultValue={values.policyNumber}
+            autoComplete="off"
+          />
+          <TextField
+            name="dateOfLoss"
+            title="Date of loss"
+            type="date"
+            state={state}
+            defaultValue={values.dateOfLoss}
+          />
+          <TextField
+            name="deductible"
+            title="Deductible ($)"
+            state={state}
+            defaultValue={values.deductible}
+            inputMode="decimal"
+            autoComplete="off"
+          />
+          <SelectField
+            name="settlementBasis"
+            title="ACV or RCV"
+            state={state}
+            defaultValue={values.settlementBasis}
+            empty="Not set"
+            options={SETTLEMENT_BASES.map((b) => ({ value: b, label: INSURANCE_LABELS[b] }))}
+          />
+          {ADJUSTER_ROLES.map((role) => (
+            <AdjusterSlot
+              key={role}
+              role={role}
+              value={values.adjusters[role]}
+              saved={adjusters}
+              state={state}
+            />
+          ))}
+        </CardContent>
+      </Card>
       <Card>
         <CardHeader>
           <CardTitle>Job site</CardTitle>
@@ -183,6 +308,20 @@ export function JobForm({
             options={properties.map((p) => ({ value: p.id, label: p.label }))}
           />
           <AddressFields value={values.siteAddress} state={state} />
+          <TextField
+            name="neighborhood"
+            title="Neighborhood"
+            state={state}
+            defaultValue={values.neighborhood}
+            list="neighborhood-options"
+            autoComplete="off"
+            placeholder="Pick one already used, or type a new one"
+          />
+          <datalist id="neighborhood-options">
+            {neighborhoods.map((n) => (
+              <option key={n} value={n} />
+            ))}
+          </datalist>
           <p className="text-xs text-muted-foreground">
             Pick a property, or type the address and it is saved as one. Clients
             with many properties keep every job under one name.
@@ -199,5 +338,76 @@ export function JobForm({
         </Link>
       </div>
     </form>
+  );
+}
+
+// One adjuster on the claim. Pick a saved adjuster to fill their details, or
+// type a new one. Edits to a picked adjuster update them on every job.
+function AdjusterSlot({
+  role,
+  value,
+  saved,
+  state,
+}: {
+  role: AdjusterRole;
+  value: AdjusterValue | null;
+  saved: AdjusterRow[];
+  state: FormState;
+}) {
+  const blank = { id: "", name: "", phone: "", phoneExt: "", email: "" };
+  const [a, setA] = useState({
+    ...blank,
+    ...Object.fromEntries(Object.entries(value ?? {}).map(([k, v]) => [k, v ?? ""])),
+  });
+  const n = (f: string) => `adj.${role}.${f}`;
+  const field = (f: "name" | "phone" | "phoneExt" | "email", title: string, extra: React.ComponentProps<"input"> = {}) => (
+    <div className="grid gap-2">
+      <Label htmlFor={n(f)}>{title}</Label>
+      <Input
+        id={n(f)}
+        name={n(f)}
+        value={a[f]}
+        onChange={(e) => setA({ ...a, [f]: e.target.value })}
+        autoComplete="off"
+        aria-invalid={state?.fieldErrors?.[n(f)] ? true : undefined}
+        {...extra}
+      />
+      <FieldError state={state} name={n(f)} />
+    </div>
+  );
+  return (
+    <fieldset className="grid gap-3 rounded-lg border p-3 sm:col-span-2 sm:grid-cols-2">
+      <legend className="px-1 text-sm font-medium">{INSURANCE_LABELS[role]}</legend>
+      <input type="hidden" name={n("id")} value={a.id} />
+      {saved.length > 0 && (
+        <div className="grid gap-2 sm:col-span-2">
+          <Label htmlFor={n("pick")}>Saved adjusters</Label>
+          <NativeSelect
+            id={n("pick")}
+            value={a.id}
+            onChange={(e) => {
+              const hit = saved.find((s) => s.id === e.target.value);
+              setA(
+                hit
+                  ? { id: hit.id, name: hit.name, phone: hit.phone ?? "", phoneExt: hit.phoneExt ?? "", email: hit.email ?? "" }
+                  : blank,
+              );
+            }}
+          >
+            <option value="">New adjuster (type below)</option>
+            {saved.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+                {s.carrierName ? ` · ${s.carrierName}` : ""}
+              </option>
+            ))}
+          </NativeSelect>
+        </div>
+      )}
+      {field("name", "Name")}
+      {field("email", "Email", { type: "email" })}
+      {field("phone", "Phone", { type: "tel" })}
+      {field("phoneExt", "Ext.", { inputMode: "numeric" })}
+    </fieldset>
   );
 }

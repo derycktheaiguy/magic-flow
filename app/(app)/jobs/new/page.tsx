@@ -40,6 +40,15 @@ export default async function NewJobPage({
           description: null,
           siteAddress: property ? {} : (contact?.address ?? {}),
           propertyId: property?.id ?? null,
+          neighborhood: property?.neighborhood ?? null,
+          paymentMethod: null,
+          carrierName: null,
+          claimNumber: null,
+          policyNumber: null,
+          dateOfLoss: null,
+          deductible: null,
+          settlementBasis: null,
+          adjusters: { field: null, desk: null, supervisor: null },
         }}
         {...options}
         cancelHref={

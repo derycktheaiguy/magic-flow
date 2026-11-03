@@ -1,3 +1,4 @@
+import { AskAiButton } from "@/components/ai/assistant-panel";
 import { UpcomingCard } from "@/components/calendar/upcoming-card";
 import { upcomingFor } from "@/lib/calendar/events";
 import {
@@ -10,12 +11,12 @@ import {
   Phone,
   UserRound,
   Wallet,
-  Sparkles,
 } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Timeline } from "@/components/crm/timeline";
 import { FilesPanel } from "@/components/files/files-panel";
+import { InsuranceCard } from "@/components/projects/insurance-card";
 import { PhasesPanel } from "@/components/projects/phases-panel";
 import { TasksPanel } from "@/components/projects/tasks-panel";
 import { buttonVariants } from "@/components/ui/button";
@@ -36,6 +37,11 @@ import {
 } from "@/lib/documents/vault";
 import { profiles } from "@/lib/db/schema";
 import { shortDate, telHref, todayISO } from "@/lib/format";
+import {
+  claimFields,
+  claimFor,
+  INSURANCE_LABELS,
+} from "@/lib/projects/insurance";
 import { getJob, JOB_LABELS, jobNo, phasesOf } from "@/lib/projects/jobs";
 import { tasksFor } from "@/lib/projects/tasks";
 import { cn } from "@/lib/utils";
@@ -53,7 +59,7 @@ export default async function JobPage({
   const data = await tenantQuery(async (tx, s) => {
     const job = await getJob(tx, id);
     if (!job) return null;
-    const [phases, taskList, entries, files, people, upcoming] =
+    const [phases, taskList, entries, files, people, upcoming, claim] =
       await Promise.all([
         phasesOf(tx, id),
         tasksFor(tx, { type: "job", id }),
@@ -70,6 +76,7 @@ export default async function JobPage({
           .where(eq(profiles.isActive, true))
           .orderBy(asc(profiles.fullName)),
         upcomingFor(tx, { type: "job", id }),
+        job.paymentMethod === "insurance" ? claimFor(tx, job) : null,
       ]);
     return {
       job,
@@ -79,6 +86,7 @@ export default async function JobPage({
       files,
       people,
       upcoming,
+      claim,
       session: s,
     };
   });
@@ -91,6 +99,7 @@ export default async function JobPage({
     files,
     people,
     upcoming,
+    claim,
     session,
   } = data;
   const canEdit = (CRM_EDITORS as readonly string[]).includes(session.role);
@@ -152,12 +161,7 @@ export default async function JobPage({
             <Phone /> Call client
           </a>
         )}
-        <Link
-          href={`/assistant?about=job:${id}`}
-          className={buttonVariants({ variant: "outline", size: "lg" })}
-        >
-          <Sparkles /> Ask AI
-        </Link>
+        <AskAiButton subject={{ type: "job", id }} label={`${jobNo(j.jobNumber)} ${j.name}`} />
         {canEdit && (
           <Link
             href={`/jobs/${id}/edit`}
@@ -188,6 +192,9 @@ export default async function JobPage({
                     </a>
                   ) : null}
                 </Row>
+                <Row icon={Home} term="Neighborhood">
+                  {j.neighborhood}
+                </Row>
                 {j.propertyId && (
                   <Row icon={Home} term="Property">
                     <Link
@@ -200,6 +207,9 @@ export default async function JobPage({
                 )}
                 <Row icon={CircleDollarSign} term="Contract value">
                   {j.contractValue ? money(j.contractValue) : null}
+                </Row>
+                <Row icon={Wallet} term="How it's paid">
+                  {j.paymentMethod ? INSURANCE_LABELS[j.paymentMethod] : null}
                 </Row>
                 <Row icon={Wallet} term="Budget">
                   {j.budget ? money(j.budget) : null}
@@ -230,6 +240,9 @@ export default async function JobPage({
               )}
             </CardContent>
           </Card>
+          {claim && (
+            <InsuranceCard claims={[{ ...claim, ...claimFields(j) }]} />
+          )}
           <PhasesPanel
             jobId={id}
             phases={phases.map((p) => ({
