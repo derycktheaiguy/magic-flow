@@ -1,3 +1,4 @@
+import { AskAiButton } from "@/components/ai/assistant-panel";
 import { MemoryList } from "@/components/ai/memory-list";
 import { PropertiesCard } from "@/components/properties/properties-card";
 import { listMemories } from "@/lib/ai/memory";
@@ -17,7 +18,6 @@ import {
   UsersRound,
   Megaphone,
   ShieldAlert,
-  Sparkles,
 } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -34,6 +34,8 @@ import { jobNo, jobsForContact } from "@/lib/projects/jobs";
 import { tasksFor } from "@/lib/projects/tasks";
 import { timeline } from "@/lib/crm/activities";
 import { FilesPanel } from "@/components/files/files-panel";
+import { InsuranceCard } from "@/components/projects/insurance-card";
+import { claimsForContact } from "@/lib/projects/insurance";
 import {
   ACCEPT,
   DOC_TYPE_OPTIONS,
@@ -69,6 +71,7 @@ export default async function ContactPage({
       deals: await dealsForContact(tx, id),
       files: await filesPanelData(tx, { type: "contact", id }),
       jobList: await jobsForContact(tx, id),
+      claims: await claimsForContact(tx, id),
       propertyList: await listProperties(tx, { contactId: id }),
       memories: await listMemories(tx, { scope: "contact", subjectId: id, limit: 20 }),
       upcoming: await upcomingFor(tx, { type: "contact", id }),
@@ -89,6 +92,7 @@ export default async function ContactPage({
     deals,
     files,
     jobList,
+    claims,
     propertyList,
     memories,
     taskList,
@@ -162,12 +166,7 @@ export default async function ContactPage({
             <Plus /> Add deal
           </Link>
         )}
-        <Link
-          href={`/assistant?about=contact:${id}`}
-          className={buttonVariants({ variant: "outline", size: "lg" })}
-        >
-          <Sparkles /> Ask AI
-        </Link>
+        <AskAiButton subject={{ type: "contact", id }} label={name} />
         {canEdit && (
           <Link
             href={`/contacts/${id}/edit`}
@@ -295,7 +294,7 @@ export default async function ContactPage({
                 <Detail icon={Megaphone} term="Marketing">
                   {`Email: ${label(c.emailConsent).toLowerCase()} · Texts: ${label(c.smsConsent).toLowerCase()}`}
                 </Detail>
-                <Detail icon={UserRound} term="Owner">
+                <Detail icon={UserRound} term="Sales Rep">
                   {c.ownerName}
                 </Detail>
                 {shownCustom.map((d) => (
@@ -330,6 +329,7 @@ export default async function ContactPage({
               </CardContent>
             </Card>
           )}
+          <InsuranceCard claims={claims} showJob />
           <PropertiesCard
             items={propertyList}
             addHref={canEdit ? `/properties/new?contact=${id}` : undefined}
@@ -396,31 +396,59 @@ export default async function ContactPage({
                   here.
                 </p>
               ) : (
-                <ul className="grid gap-2">
-                  {jobList.map((jb) => (
-                    <li key={jb.id}>
-                      <Link
-                        href={`/jobs/${jb.id}`}
-                        className="flex items-center gap-3 rounded-lg border p-3 hover:bg-accent"
-                      >
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate font-medium">
-                            <span className="text-muted-foreground">
-                              {jobNo(jb.jobNumber)}
-                            </span>{" "}
-                            {jb.name}
-                          </span>
-                          <span className="text-sm text-muted-foreground">
-                            {jb.stageName}
-                          </span>
-                        </span>
-                        <span className="font-semibold tabular-nums">
-                          {money(jb.contractValue)}
-                        </span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
+                (() => {
+                  const done = jobList.filter((jb) => jb.status === "complete" || jb.status === "cancelled");
+                  const active = jobList.filter((jb) => !done.includes(jb));
+                  const list = (rows: typeof jobList) => (
+                    <ul className="grid gap-2">
+                      {rows.map((jb) => (
+                        <li key={jb.id}>
+                          <Link
+                            href={`/jobs/${jb.id}`}
+                            className="flex items-center gap-3 rounded-lg border p-3 hover:bg-accent"
+                          >
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate font-medium">
+                                <span className="text-muted-foreground">
+                                  {jobNo(jb.jobNumber)}
+                                </span>{" "}
+                                {jb.name}
+                              </span>
+                              <span className="text-sm text-muted-foreground">
+                                {jb.status === "cancelled" ? "Cancelled" : jb.stageName}
+                              </span>
+                            </span>
+                            <span className="font-semibold tabular-nums">
+                              {money(jb.contractValue)}
+                            </span>
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  );
+                  // Active work up front; finished jobs fold away so a long
+                  // history doesn't push today's jobs off the screen.
+                  return (
+                    <div className="grid gap-4">
+                      <section className="grid gap-2">
+                        <h3 className="text-sm font-medium text-muted-foreground">
+                          Active ({active.length})
+                        </h3>
+                        {active.length ? list(active) : (
+                          <p className="text-sm text-muted-foreground">No active jobs.</p>
+                        )}
+                      </section>
+                      {done.length > 0 && (
+                        <details className="group grid gap-2">
+                          <summary className="cursor-pointer text-sm font-medium text-muted-foreground">
+                            Completed ({done.length})
+                          </summary>
+                          <div className="mt-2">{list(done)}</div>
+                        </details>
+                      )}
+                    </div>
+                  );
+                })()
               )}
             </CardContent>
           </Card>

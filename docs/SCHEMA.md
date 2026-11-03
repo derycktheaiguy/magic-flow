@@ -148,7 +148,19 @@ type (enum: remodel, new_build, deck, roof, insurance_roof, light_commercial, ot
 custom_fields jsonb, import_batch_id,
 site_address jsonb, contract_value numeric(14,2), budget numeric(14,2),
 start_date, target_end_date, actual_end_date, stage_entered_at,
+payment_method (enum: cash, financed, insurance; nullable),
+carrier_id (company of type insurance_carrier), claim_number, policy_number,
+date_of_loss, deductible numeric(14,2), settlement_basis (enum: acv, rcv),
+field_adjuster_id, desk_adjuster_id, supervisor_adjuster_id (adjusters),
 owner_id (profile), created_at, updated_at, deleted_at
+```
+
+### adjusters
+Insurance adjusters, kept apart from client contacts and shared across jobs, so
+one corrected phone number shows on every claim they handle.
+```
+id, organization_id, carrier_id (company, nullable), name, phone, phone_ext,
+email, created_at, updated_at, deleted_at
 ```
 
 ### properties

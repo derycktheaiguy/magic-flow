@@ -645,10 +645,38 @@ export const properties = pgTable(
   ],
 );
 
+// Insurance adjusters: their own records, not client contacts. The same desk
+// adjuster turns up on many claims, so one record serves every job they touch.
+export const adjusters = pgTable(
+  "adjusters",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id),
+    carrierId: uuid("carrier_id"),
+    name: text("name").notNull(),
+    phone: text("phone"),
+    phoneExt: text("phone_ext"),
+    email: text("email"),
+    ...timestamps,
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+  },
+  (t) => [
+    unique("adjusters_org_id").on(t.organizationId, t.id),
+    index("adjusters_org_name").on(t.organizationId, sql`lower(${t.name})`),
+    foreignKey({ name: "adjusters_carrier_same_org", columns: [t.organizationId, t.carrierId], foreignColumns: [companies.organizationId, companies.id] }),
+    pgPolicy("adjusters_tenant_isolation", { to: appRole, using: currentOrg, withCheck: currentOrg }),
+  ],
+);
+
 // ---------------------------------------------------------------------------
 // Projects: jobs move across production boards, split into phases, and carry
 // tasks. Tasks also hang off deals and contacts for sales follow-ups.
 
+// How the client pays. Insurance jobs carry the claim and its adjusters.
+export const paymentMethodEnum = pgEnum("payment_method", ["cash", "financed", "insurance"]);
+export const settlementBasisEnum = pgEnum("settlement_basis", ["acv", "rcv"]);
 export const jobStatusEnum = pgEnum("job_status", ["planning", "scheduled", "in_progress", "on_hold", "complete", "cancelled"]);
 export const phaseStatusEnum = pgEnum("phase_status", ["not_started", "in_progress", "done"]);
 export const taskStatusEnum = pgEnum("task_status", ["todo", "in_progress", "blocked", "done"]);
@@ -679,6 +707,16 @@ export const jobs = pgTable(
     targetEndDate: date("target_end_date"),
     actualEndDate: date("actual_end_date"),
     description: text("description"),
+    paymentMethod: paymentMethodEnum("payment_method"),
+    carrierId: uuid("carrier_id"),
+    claimNumber: text("claim_number"),
+    policyNumber: text("policy_number"),
+    dateOfLoss: date("date_of_loss"),
+    deductible: numeric("deductible", { precision: 14, scale: 2 }),
+    settlementBasis: settlementBasisEnum("settlement_basis"),
+    fieldAdjusterId: uuid("field_adjuster_id"),
+    deskAdjusterId: uuid("desk_adjuster_id"),
+    supervisorAdjusterId: uuid("supervisor_adjuster_id"),
     ownerId: uuid("owner_id"),
     stageEnteredAt: timestamp("stage_entered_at", { withTimezone: true }).notNull().defaultNow(),
     customFields: jsonb("custom_fields").notNull().default({}),
@@ -700,7 +738,11 @@ export const jobs = pgTable(
     foreignKey({ name: "jobs_company_same_org", columns: [t.organizationId, t.companyId], foreignColumns: [companies.organizationId, companies.id] }),
     foreignKey({ name: "jobs_deal_same_org", columns: [t.organizationId, t.opportunityId], foreignColumns: [opportunities.organizationId, opportunities.id] }),
     foreignKey({ name: "jobs_owner_same_org", columns: [t.organizationId, t.ownerId], foreignColumns: [profiles.organizationId, profiles.id] }),
-    check("jobs_money_positive", sql`(${t.contractValue} is null or ${t.contractValue} >= 0) and (${t.budget} is null or ${t.budget} >= 0)`),
+    foreignKey({ name: "jobs_carrier_same_org", columns: [t.organizationId, t.carrierId], foreignColumns: [companies.organizationId, companies.id] }),
+    foreignKey({ name: "jobs_field_adjuster_same_org", columns: [t.organizationId, t.fieldAdjusterId], foreignColumns: [adjusters.organizationId, adjusters.id] }),
+    foreignKey({ name: "jobs_desk_adjuster_same_org", columns: [t.organizationId, t.deskAdjusterId], foreignColumns: [adjusters.organizationId, adjusters.id] }),
+    foreignKey({ name: "jobs_supervisor_same_org", columns: [t.organizationId, t.supervisorAdjusterId], foreignColumns: [adjusters.organizationId, adjusters.id] }),
+    check("jobs_money_positive", sql`(${t.contractValue} is null or ${t.contractValue} >= 0) and (${t.budget} is null or ${t.budget} >= 0) and (${t.deductible} is null or ${t.deductible} >= 0)`),
     pgPolicy("jobs_tenant_isolation", { to: appRole, using: currentOrg, withCheck: currentOrg }),
   ],
 );

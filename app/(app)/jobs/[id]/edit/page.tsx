@@ -3,6 +3,7 @@ import { TrashButton } from "@/components/crm/record-buttons";
 import { JobForm } from "@/components/projects/job-form";
 import { tenantQuery } from "@/lib/auth/session";
 import { CRM_EDITORS, isUuid } from "@/lib/crm/shared";
+import { claimFor } from "@/lib/projects/insurance";
 import { getJob, jobFormOptions, jobNo } from "@/lib/projects/jobs";
 import { trashJobAction, updateJobAction } from "../../actions";
 
@@ -17,10 +18,16 @@ export default async function EditJobPage({
   if (!isUuid(id)) notFound();
   const data = await tenantQuery(async (tx) => {
     const job = await getJob(tx, id);
-    return job && { job, options: await jobFormOptions(tx, job.contactId) };
+    return (
+      job && {
+        job,
+        options: await jobFormOptions(tx, job.contactId),
+        claim: await claimFor(tx, job),
+      }
+    );
   }, CRM_EDITORS);
   if (!data) notFound();
-  const { job: j, options } = data;
+  const { job: j, options, claim } = data;
   return (
     <div className="mx-auto grid max-w-3xl gap-5">
       <h1 className="text-2xl font-semibold tracking-tight">
@@ -41,6 +48,19 @@ export default async function EditJobPage({
           description: j.description,
           siteAddress: j.siteAddress,
           propertyId: j.propertyId,
+          neighborhood: j.neighborhood,
+          paymentMethod: j.paymentMethod,
+          carrierName: claim.carrier?.name ?? null,
+          claimNumber: j.claimNumber,
+          policyNumber: j.policyNumber,
+          dateOfLoss: j.dateOfLoss,
+          deductible: j.deductible,
+          settlementBasis: j.settlementBasis,
+          adjusters: {
+            field: claim.field,
+            desk: claim.desk,
+            supervisor: claim.supervisor,
+          },
         }}
         {...options}
         cancelHref={`/jobs/${id}`}

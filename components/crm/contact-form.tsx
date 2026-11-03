@@ -78,6 +78,11 @@ export function ContactForm({
         </CardContent>
       </Card>
       <Card>
+        <CardContent>
+          <AddressFields value={values.address} state={state} />
+        </CardContent>
+      </Card>
+      <Card>
         <CardHeader>
           <CardTitle>Other contact people</CardTitle>
         </CardHeader>
@@ -95,7 +100,7 @@ export function ContactForm({
           <SelectField name="source" title="Source" state={state} defaultValue={values.source} options={CONTACT_SOURCES} />
           <SelectField
             name="ownerId"
-            title="Owner"
+            title="Sales Rep"
             state={state}
             defaultValue={values.ownerId}
             empty="Me"
@@ -104,11 +109,6 @@ export function ContactForm({
           <div className="sm:col-span-2">
             <TagsField defaultValue={values.tags} suggestions={tagSuggestions} state={state} />
           </div>
-        </CardContent>
-      </Card>
-      <Card>
-        <CardContent>
-          <AddressFields value={values.address} state={state} />
         </CardContent>
       </Card>
       {defs.length > 0 && (

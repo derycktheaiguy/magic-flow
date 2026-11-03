@@ -23,15 +23,35 @@ import {
   trashJob,
   updateJob,
 } from "@/lib/projects/jobs";
+import {
+  applyInsurance,
+  insuranceFieldName,
+  insuranceFromForm,
+} from "@/lib/projects/insurance";
 
 // Who runs jobs: the sales roles plus managers. Field crews update phases and tasks.
 const JOB_EDITORS = CRM_EDITORS;
 
-const parse = (form: FormData) =>
-  jobInput.safeParse({
+// The job and its insurance claim come from one form and save together.
+function parse(form: FormData) {
+  const job = jobInput.safeParse({
     ...Object.fromEntries(form),
     siteAddress: formAddress(form),
   });
+  const insurance = insuranceFromForm(form);
+  if (job.success && insurance.success)
+    return { ok: true as const, job: job.data, insurance: insurance.data };
+  const fieldErrors: Record<string, string> = job.success
+    ? {}
+    : zodFieldErrors(job.error);
+  if (!insurance.success)
+    for (const i of insurance.error.issues)
+      fieldErrors[insuranceFieldName(i.path)] ??= i.message;
+  return {
+    ok: false as const,
+    state: { fieldErrors, values: formValues(form) } satisfies FormState,
+  };
+}
 
 const refErrors = (e: unknown, form: FormData): FormState => {
   if ((e as { cause?: { code?: string } }).cause?.code === "23503")
@@ -47,17 +67,14 @@ export async function createJobAction(
   form: FormData,
 ): Promise<FormState> {
   const parsed = parse(form);
-  if (!parsed.success)
-    return {
-      fieldErrors: zodFieldErrors(parsed.error),
-      values: formValues(form),
-    };
+  if (!parsed.ok) return parsed.state;
   let id: string | null;
   try {
-    id = await tenantQuery(
-      (tx, s) => createJob(tx, s, parsed.data),
-      JOB_EDITORS,
-    );
+    id = await tenantQuery(async (tx, s) => {
+      const jobId = await createJob(tx, s, parsed.job);
+      if (jobId) await applyInsurance(tx, s, jobId, parsed.insurance);
+      return jobId;
+    }, JOB_EDITORS);
   } catch (e) {
     return refErrors(e, form);
   }
@@ -76,17 +93,14 @@ export async function updateJobAction(
   form: FormData,
 ): Promise<FormState> {
   const parsed = parse(form);
-  if (!parsed.success)
-    return {
-      fieldErrors: zodFieldErrors(parsed.error),
-      values: formValues(form),
-    };
+  if (!parsed.ok) return parsed.state;
   try {
     if (
-      !(await tenantQuery(
-        (tx, s) => updateJob(tx, s, id, parsed.data),
-        JOB_EDITORS,
-      ))
+      !(await tenantQuery(async (tx, s) => {
+        if (!(await updateJob(tx, s, id, parsed.job))) return false;
+        await applyInsurance(tx, s, id, parsed.insurance);
+        return true;
+      }, JOB_EDITORS))
     )
       return { error: "This job was removed." };
   } catch (e) {

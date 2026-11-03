@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { AssistantToggle, useAssistant } from "@/components/ai/assistant-panel";
 import { cn } from "@/lib/utils";
 import { UserMenu, type ShellUser } from "./user-menu";
 
@@ -51,9 +52,12 @@ export function AppShell({
   const path = usePathname();
   const active = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
   const top = navLayout === "top";
+  const assistant = useAssistant();
 
   return (
-    <div className={cn("flex min-h-dvh", top && "flex-col")}>
+    // From 1280px the open assistant docks on the right and the page narrows
+    // to make room; below that it lays over the page.
+    <div className={cn("flex min-h-dvh", top && "flex-col", assistant.open && "xl:pr-96")}>
       {top ? (
         <header className="sticky top-0 z-30 hidden h-16 shrink-0 items-center gap-6 border-b border-sidebar-border bg-sidebar px-6 text-sidebar-foreground md:flex">
           <Link href="/" className="flex min-w-0 shrink-0 items-center gap-3">
@@ -94,13 +98,15 @@ export function AppShell({
               );
             })}
           </nav>
+          <AssistantToggle />
           <UserMenu user={user} orgTheme={orgTheme} navLayout={navLayout} compact />
         </header>
       ) : (
         <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground md:flex">
           <div className="flex h-16 items-center gap-3 px-5">
             <img src="/icon.svg" alt="" className="size-8 rounded-lg" />
-            <span className="truncate font-semibold tracking-tight">{orgName}</span>
+            <span className="min-w-0 flex-1 truncate font-semibold tracking-tight">{orgName}</span>
+            <AssistantToggle className="-mr-2 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground" />
           </div>
           <nav className="grid gap-1 px-3 py-2" aria-label="Main">
             {NAV.map((item) => {
@@ -143,7 +149,8 @@ export function AppShell({
         <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b bg-background/95 px-4 backdrop-blur md:hidden">
           <img src="/icon.svg" alt="" className="size-7 rounded-lg" />
           <span className="truncate font-semibold">{orgName}</span>
-          <div className="ml-auto">
+          <div className="ml-auto flex items-center gap-1">
+            <AssistantToggle />
             <UserMenu user={user} orgTheme={orgTheme} navLayout={navLayout} compact />
           </div>
         </header>
