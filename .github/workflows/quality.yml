@@ -1,0 +1,128 @@
+name: quality
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: quality-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    name: build, test, migrate
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: magicflow
+          POSTGRES_PASSWORD: magicflow
+          POSTGRES_DB: magicflow
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U magicflow -d magicflow"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      APP_URL: http://localhost:3210
+      APP_TIMEZONE: America/Chicago
+      AUTH_PROVIDER: local
+      DATABASE_ADMIN_URL: postgres://magicflow:magicflow@127.0.0.1:5432/magicflow
+      DATABASE_URL: postgres://magicflow_app:magicflow@127.0.0.1:5432/magicflow
+      # Throwaway CI-only key: 32 zero bytes, base64. Never used outside CI.
+      ENCRYPTION_MASTER_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+      S3_ENDPOINT: http://127.0.0.1:8333
+      S3_REGION: us-east-1
+      S3_BUCKET: magic-flow-test
+      S3_ACCESS_KEY: test
+      S3_SECRET_KEY: test
+      S3_FORCE_PATH_STYLE: "true"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Create the non-owner app role
+        env:
+          PGPASSWORD: magicflow
+        run: |
+          set -euo pipefail
+          psql -h 127.0.0.1 -U magicflow -d magicflow -tAc \
+            "SELECT 1 FROM pg_roles WHERE rolname = 'mf_app'" | grep -q 1 ||
+            psql -h 127.0.0.1 -U magicflow -d magicflow -v ON_ERROR_STOP=1 \
+              -c "CREATE ROLE mf_app NOLOGIN"
+          psql -h 127.0.0.1 -U magicflow -d magicflow -tAc \
+            "SELECT 1 FROM pg_roles WHERE rolname = 'magicflow_app'" | grep -q 1 ||
+            psql -h 127.0.0.1 -U magicflow -d magicflow -v ON_ERROR_STOP=1 \
+              -c "CREATE ROLE magicflow_app LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD 'magicflow' IN ROLE mf_app"
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Test (tenant isolation, RLS, CRM, projects, AI, memory)
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+  security:
+    name: secrets, dependencies, SAST
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Scan tracked files for committed secrets
+        run: |
+          set -euo pipefail
+          hits=$(git grep -lEI '(AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY-----|gh[pousr]_[A-Za-z0-9]{36}|sk-(live|proj)-[A-Za-z0-9]{20,}|xox[baprs]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z_-]{35})' -- ':!*.example' ':!*.md' ':!*.mdx' ':!*.sample' || true)
+          if [ -n "$hits" ]; then
+            echo "Possible committed secrets in:"
+            echo "$hits"
+            exit 1
+          fi
+
+      - name: Dependency audit (high and critical)
+        run: npm audit --omit=dev --audit-level=high
+
+      - name: SAST (Semgrep OSS)
+        run: |
+          set -euo pipefail
+          if command -v pipx >/dev/null 2>&1; then
+            pipx install semgrep
+          else
+            python3 -m pip install --quiet --user --break-system-packages semgrep
+          fi
+          "$HOME/.local/bin/semgrep" \
+            --config p/typescript \
+            --config p/owasp-top-ten \
+            --severity ERROR \
+            --error \
+            --quiet \
+            --exclude tests \
+            --exclude node_modules \
+            --exclude .next

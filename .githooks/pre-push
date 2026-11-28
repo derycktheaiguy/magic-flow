@@ -1,0 +1,35 @@
+#!/bin/sh
+# Runs before every push and blocks the push on a failed quality gate.
+#
+# The full agent gate (typecheck, lint, tests, build, audit, secret and
+# dangerous-pattern scan) runs when QUALITY_GATE points at it. Otherwise the
+# portable baseline runs the project's own scripts. A bypass is allowed only
+# for an emergency, and the reason belongs in the commit message:
+#
+#   SKIP_QUALITY_GATE=1 git push
+set -u
+
+if [ "${SKIP_QUALITY_GATE:-0}" = "1" ]; then
+  echo "quality gate: skipped (SKIP_QUALITY_GATE=1)"
+  exit 0
+fi
+
+ROOT=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0
+cd "$ROOT" || exit 0
+
+if [ -n "${QUALITY_GATE:-}" ] && [ -f "${QUALITY_GATE}" ] && command -v bun >/dev/null 2>&1; then
+  echo "quality gate: running the full gate before push"
+  bun "${QUALITY_GATE}" \
+    --dir "$ROOT" \
+    --out "${QUALITY_REPORT:-/tmp/opencode-quality/pre-push.json}" || {
+    echo ""
+    echo "quality gate: BLOCKED. Fix the findings above, then push again."
+    exit 1
+  }
+  exit 0
+fi
+
+echo "quality gate: running typecheck, lint and tests before push"
+npm run typecheck || exit 1
+npm run lint || exit 1
+npm test || exit 1

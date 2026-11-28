@@ -31,6 +31,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       className={`${geistSans.variable} ${geistMono.variable}${themeMode(theme) === "dark" ? " dark" : ""}`}
     >
       <head>
+        {/* quality-gate-ignore: PAT-004 — brandPrimary is validated as #rrggbb in lib/theme/active.ts */}
         <style dangerouslySetInnerHTML={{ __html: THEME_CSS + brandCss }} />
       </head>
       <body className="min-h-dvh antialiased">{children}</body>
