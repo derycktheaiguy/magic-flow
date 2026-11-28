@@ -36,7 +36,9 @@ jobs:
       APP_URL: http://localhost:3210
       APP_TIMEZONE: America/Chicago
       AUTH_PROVIDER: local
+      # quality-gate-ignore: SEC-008 — throwaway credentials, CI-only local Postgres
       DATABASE_ADMIN_URL: postgres://magicflow:magicflow@127.0.0.1:5432/magicflow
+      # quality-gate-ignore: SEC-008 — throwaway credentials, CI-only local Postgres
       DATABASE_URL: postgres://magicflow_app:magicflow@127.0.0.1:5432/magicflow
       # Throwaway CI-only key: 32 zero bytes, base64. Never used outside CI.
       ENCRYPTION_MASTER_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
@@ -112,11 +114,7 @@ jobs:
       - name: SAST (Semgrep OSS)
         run: |
           set -euo pipefail
-          if command -v pipx >/dev/null 2>&1; then
-            pipx install semgrep
-          else
-            python3 -m pip install --quiet --user --break-system-packages semgrep
-          fi
+          python3 -m pip install --quiet --user --break-system-packages semgrep
           "$HOME/.local/bin/semgrep" \
             --config p/typescript \
             --config p/owasp-top-ten \

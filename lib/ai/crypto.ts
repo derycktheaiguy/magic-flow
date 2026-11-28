@@ -33,6 +33,7 @@ export function decryptSecret(stored: string) {
     "aes-256-gcm",
     masterKey(),
     Buffer.from(iv, "base64"),
+    { authTagLength: 16 },
   );
   d.setAuthTag(Buffer.from(tag, "base64"));
   return Buffer.concat([
